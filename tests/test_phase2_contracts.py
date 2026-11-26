@@ -9,8 +9,9 @@ from pydantic import ValidationError
 
 from src.api.middleware.auth import get_current_user
 from src.api.v1.routes import ai as ai_module
-from src.api.v1.routes.ai import _build_training_analysis
-from src.core.models.phase2_schemas import CalendarEventCreate
+from src.api.v1.routes.ai import _build_training_analysis, _recovery_insight
+from src.core.models.phase2_schemas import CalendarEventCreate, FormAnalysisModelOutput
+from src.core.config import Settings
 from src.data.models.fitness import WorkoutLog, WorkoutSession, WorkoutSet
 from src.main import app
 from uuid import uuid4
@@ -91,6 +92,27 @@ def test_training_analysis_preserves_every_logged_set_and_computes_trend():
     assert result.sessions[0].exercises[0].sets[0].volume_kg_reps == 375
     assert result.exercise_progress[0].trend == "improving"
     assert result.exercise_progress[0].estimated_1rm_change_percent == 7.1
+
+
+def test_exercise_recovery_insight_uses_latest_self_reported_readiness():
+    low_recovery = WorkoutSession(
+        id=uuid4(),
+        user_id=uuid4(),
+        started_at=datetime(2026, 10, 19, tzinfo=timezone.utc),
+        mood=6,
+        energy=4,
+        sleep_quality=7,
+        entries=[],
+    )
+
+    insight = _recovery_insight(low_recovery)
+    unknown = _recovery_insight(None)
+
+    assert insight.readiness == "recovery"
+    assert insight.energy == 4
+    assert "easier session" in insight.recommendation
+    assert unknown.readiness == "unknown"
+    assert unknown.energy is None
 
 
 def test_local_phone_video_upload_accepts_quicktime(monkeypatch):
@@ -272,3 +294,148 @@ def test_gemini_service_unavailable_returns_retryable_503(monkeypatch):
     assert error.value.status_code == 503
     assert error.value.headers == {"Retry-After": "30"}
     assert "Retry in about 30 seconds" in error.value.detail
+
+
+def test_gemini_fallback_uses_strict_schema_after_primary_503(monkeypatch):
+    requests = []
+
+    class FakeResponse:
+        def __init__(self, status_code, payload, headers=None):
+            self.status_code = status_code
+            self.payload = payload
+            self.headers = headers or {}
+
+        def json(self):
+            return self.payload
+
+    class FakeAsyncClient:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return None
+
+        async def post(self, url, **kwargs):
+            requests.append((url, kwargs))
+            if len(requests) == 1:
+                return FakeResponse(503, {"error": {"message": "Service unavailable"}})
+            return FakeResponse(
+                200,
+                {
+                    "steps": [
+                        {
+                            "type": "model_output",
+                            "content": [{
+                                "type": "text",
+                                "text": '{\n  "form_score": 7.0,\n  "range_of_motion": 70,\n  "feedback": ["Maintain a neutral spine throughout the movement", "Hinge further back at the hips for a better stretch"]\n}',
+                            }],
+                        }
+                    ]
+                },
+            )
+
+    monkeypatch.setattr(
+        ai_module,
+        "get_settings",
+        lambda: SimpleNamespace(
+            gemini_api_key="test-key",
+            gemini_model="gemini-primary",
+            gemini_fallback_model="gemini-fallback",
+            gemini_mock_mode=False,
+            is_production=False,
+        ),
+    )
+    monkeypatch.setattr(ai_module.httpx, "AsyncClient", FakeAsyncClient)
+
+    result = asyncio.run(
+        ai_module._analyze_with_gemini(
+            "Squat", None, None, "https://www.youtube.com/watch?v=public123"
+        )
+    )
+
+    assert result == (
+        7.0,
+        70.0,
+        [
+            "Maintain a neutral spine throughout the movement",
+            "Hinge further back at the hips for a better stretch",
+        ],
+        "gemini-fallback",
+    )
+    assert [request[1]["json"]["model"] for request in requests] == [
+        "gemini-primary",
+        "gemini-fallback",
+    ]
+    assert all(request[1]["json"]["generation_config"] == {"thinking_level": "low"} for request in requests)
+    assert requests[0][1]["json"]["input"] == requests[1][1]["json"]["input"]
+    for _, request in requests:
+        response_format = request["json"]["response_format"]
+        assert response_format["type"] == "text"
+        assert response_format["mime_type"] == "application/json"
+        assert response_format["schema"] == FormAnalysisModelOutput.model_json_schema()
+
+
+def test_form_analysis_output_contract_rejects_fenced_json():
+    with pytest.raises(ValidationError):
+        FormAnalysisModelOutput.model_validate_json(
+            '```json\n{"form_score":7,"range_of_motion":70,"feedback":[]}\n```'
+        )
+
+
+def test_gemini_models_are_configurable_from_environment(monkeypatch):
+    monkeypatch.setenv("GEMINI_MODEL", "primary-from-env")
+    monkeypatch.setenv("GEMINI_FALLBACK_MODEL", "fallback-from-env")
+
+    settings = Settings(_env_file=None)
+
+    assert settings.gemini_model == "primary-from-env"
+    assert settings.gemini_fallback_model == "fallback-from-env"
+
+
+def test_form_analysis_mock_mode_works_without_upstream_gemini(monkeypatch):
+    user_id = "c3a2f12d-448f-4a37-9e56-93a34852f2e1"
+    previous_override = app.dependency_overrides.get(get_current_user)
+    app.dependency_overrides[get_current_user] = lambda: user_id
+    monkeypatch.setattr(
+        ai_module,
+        "get_settings",
+        lambda: SimpleNamespace(gemini_mock_mode=True, is_production=False),
+    )
+    monkeypatch.setattr(
+        ai_module.httpx,
+        "AsyncClient",
+        lambda *args, **kwargs: pytest.fail("mock mode must not contact Gemini"),
+    )
+
+    try:
+        response = TestClient(app).post(
+            "/api/v1/ai/analyze-form",
+            data={"exercise": "Squat"},
+            files={"video": ("short-clip.mp4", b"video bytes", "video/mp4")},
+        )
+    finally:
+        if previous_override is None:
+            app.dependency_overrides.pop(get_current_user, None)
+        else:
+            app.dependency_overrides[get_current_user] = previous_override
+
+    assert response.status_code == 200
+    assert response.json()["model"] == "mock"
+    assert "Development mock" in response.json()["feedback"][0]
+
+
+def test_form_analysis_mock_mode_is_disabled_in_production(monkeypatch):
+    monkeypatch.setattr(
+        ai_module,
+        "get_settings",
+        lambda: SimpleNamespace(gemini_mock_mode=True, is_production=True),
+    )
+
+    with pytest.raises(HTTPException) as error:
+        asyncio.run(ai_module._analyze_with_gemini("Squat", b"video", "video/mp4", None))
+
+    assert error.value.status_code == 503
+    assert "disabled in production" in error.value.detail

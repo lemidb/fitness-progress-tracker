@@ -66,6 +66,14 @@ class WarmupRecommendation(BaseModel):
     duration_seconds: int | None = None
 
 
+class ExerciseRecoveryInsight(BaseModel):
+    readiness: Literal["ready", "moderate", "recovery", "unknown"]
+    energy: int | None
+    sleep_quality: int | None
+    mood: int | None
+    recommendation: str
+
+
 class ExerciseInsightsResponse(BaseModel):
     exercise_id: str
     exercise_name: str
@@ -74,6 +82,7 @@ class ExerciseInsightsResponse(BaseModel):
     estimated_1rm_kg: float | None
     next_session: dict[str, float | int | None]
     warm_up: dict[str, Any]
+    recovery: ExerciseRecoveryInsight
     rationale: str
 
 
@@ -83,6 +92,14 @@ class FormAnalysisResponse(BaseModel):
     range_of_motion: float
     feedback: list[str]
     model: str
+
+
+class FormAnalysisModelOutput(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    form_score: float = Field(ge=0, le=10)
+    range_of_motion: float = Field(ge=0, le=100)
+    feedback: list[str] = Field(max_length=10)
 
 
 class AnalyzedSet(BaseModel):

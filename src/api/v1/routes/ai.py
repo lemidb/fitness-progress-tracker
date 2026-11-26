@@ -20,9 +20,11 @@ from src.core.models.phase2_schemas import (
     AnalyzedExercise,
     AnalyzedSet,
     AnalyzedWorkoutSession,
+    ExerciseRecoveryInsight,
     ExerciseInsightsResponse,
     ExerciseProgressSummary,
     FormAnalysisResponse,
+    FormAnalysisModelOutput,
     TrainingAnalysisResponse,
 )
 from src.data.database import get_db
@@ -78,6 +80,35 @@ def _training_recommendation(
     if one_rm_change < -2:
         return "declining", "Recent estimated strength is lower. Review recovery, sleep, and technique, and avoid forcing a load increase."
     return "maintaining", "Performance is broadly steady. Keep training consistently and change only one progression variable at a time."
+
+
+def _recovery_insight(session: WorkoutSession | None) -> ExerciseRecoveryInsight:
+    if session is None:
+        return ExerciseRecoveryInsight(
+            readiness="unknown",
+            energy=None,
+            sleep_quality=None,
+            mood=None,
+            recommendation="Log session energy and sleep quality to personalize recovery guidance.",
+        )
+
+    if session.energy <= 4 or session.sleep_quality <= 4:
+        readiness = "recovery"
+        recommendation = "Energy or sleep was low in your latest check-in. Consider an easier session and prioritize recovery."
+    elif session.energy >= 7 and session.sleep_quality >= 7:
+        readiness = "ready"
+        recommendation = "Your latest energy and sleep check-in looks positive; follow your normal progression if you feel well."
+    else:
+        readiness = "moderate"
+        recommendation = "Use your warm-up to gauge how you feel, and adjust the session if effort feels unusually high."
+
+    return ExerciseRecoveryInsight(
+        readiness=readiness,
+        energy=session.energy,
+        sleep_quality=session.sleep_quality,
+        mood=session.mood,
+        recommendation=recommendation,
+    )
 
 
 def _build_training_analysis(
@@ -242,7 +273,7 @@ async def get_exercise_insights(
         raise HTTPException(status_code=404, detail="Exercise not found")
 
     history_result = await db.execute(
-        select(WorkoutLog)
+        select(WorkoutLog, func.count().over().label("history_count"))
         .options(selectinload(WorkoutLog.sets), selectinload(WorkoutLog.session))
         .where(
             WorkoutLog.user_id == user_id,
@@ -252,9 +283,11 @@ async def get_exercise_insights(
             ),
         )
         .order_by(WorkoutLog.created_at.desc())
-        .limit(100)
+        .limit(6)
     )
-    entries = list(history_result.scalars().unique().all())
+    history_rows = history_result.all()
+    entries = [row[0] for row in history_rows]
+    historical_workouts = int(history_rows[0][1]) if history_rows else 0
     estimates = [
         max((_one_rm(float(item.weight_kg), item.reps) for item in entry.sets), default=0.0)
         for entry in entries
@@ -282,7 +315,7 @@ async def get_exercise_insights(
         exercise_id=exercise_record.id,
         exercise_name=exercise_record.name,
         generated_at=datetime.now(timezone.utc),
-        historical_workouts=len(entries),
+        historical_workouts=historical_workouts,
         estimated_1rm_kg=round(current_estimate, 1) if current_estimate is not None else None,
         next_session={
             "target_weight_kg": round(target_weight, 1),
@@ -298,8 +331,9 @@ async def get_exercise_insights(
                 for name in drills
             ],
         },
+        recovery=_recovery_insight(entries[0].session if entries else None),
         rationale=(
-            f"Based on {len(entries)} logged workout entries and the last three entries' "
+            f"Based on {historical_workouts} logged workout entries and the last three entries' "
             f"combined volume of {round(target_volume, 1)} kg-reps. Strength estimates use the Epley formula; "
             "the next-session target is a conservative rule-based estimate, not a trained model prediction."
         ),
@@ -335,6 +369,15 @@ async def _analyze_with_gemini(
     video_url: str | None,
 ) -> tuple[float, float, list[str], str]:
     settings = get_settings()
+    if getattr(settings, "gemini_mock_mode", False):
+        if getattr(settings, "is_production", False):
+            raise HTTPException(status_code=503, detail="GEMINI_MOCK_MODE is disabled in production")
+        return (
+            7.5,
+            80.0,
+            [f"Development mock for {exercise}: the request was accepted without calling Gemini."],
+            "mock",
+        )
     if not settings.gemini_api_key:
         raise HTTPException(status_code=503, detail="Form analysis model is not configured")
 
@@ -352,19 +395,55 @@ async def _analyze_with_gemini(
     else:
         input_items = [{"type": "video", "uri": _youtube_video_uri(video_url or "")}]
     input_items.append({"type": "text", "text": prompt})
-    payload = {"model": settings.gemini_model, "input": input_items, "store": False}
+    primary_model = settings.gemini_model
+    fallback_model = getattr(settings, "gemini_fallback_model", "")
+    models = [primary_model]
+    if fallback_model and fallback_model != primary_model:
+        models.append(fallback_model)
+
+    response = None
+    selected_model = primary_model
     try:
         async with httpx.AsyncClient(timeout=90.0) as client:
-            response = await client.post(
-                f"{GEMINI_API_ROOT}/interactions",
-                headers={"x-goog-api-key": settings.gemini_api_key},
-                json=payload,
-            )
-    except httpx.HTTPError as exc:
-        raise HTTPException(status_code=502, detail="Form analysis provider is unavailable") from exc
+            for model_index, model in enumerate(models):
+                selected_model = model
+                payload = {
+                    "model": model,
+                    "input": input_items,
+                    "store": False,
+                    "generation_config": {"thinking_level": "low"},
+                    "response_format": {
+                        "type": "text",
+                        "mime_type": "application/json",
+                        "schema": FormAnalysisModelOutput.model_json_schema(),
+                    },
+                }
+                try:
+                    response = await client.post(
+                        f"{GEMINI_API_ROOT}/interactions",
+                        headers={"x-goog-api-key": settings.gemini_api_key},
+                        json=payload,
+                    )
+                except httpx.HTTPError as exc:
+                    if model_index + 1 < len(models):
+                        continue
+                    raise HTTPException(
+                        status_code=503,
+                        detail=(
+                            f"Gemini could not process the {exercise} video with the configured models. "
+                            "Check provider availability and retry shortly."
+                        ),
+                    ) from exc
+                if response.status_code not in {429, 500, 502, 503, 504}:
+                    break
+    except HTTPException:
+        raise
     finally:
         if uploaded_file_name:
             await _delete_gemini_file(uploaded_file_name)
+
+    if response is None:
+        raise HTTPException(status_code=503, detail="Gemini did not return a response; retry shortly")
     if response.status_code >= 400:
         try:
             provider_detail = response.json().get("error", {}).get("message", "")
@@ -380,17 +459,21 @@ async def _analyze_with_gemini(
                 detail="Gemini could not access this YouTube video. It must be public; upload a local copy for private or unlisted videos.",
             )
         useful_detail = provider_detail[:300] if provider_detail else "No provider detail was returned."
-        if response.status_code in {429, 503}:
+        if response.status_code in {429, 500, 502, 503, 504}:
             retry_after = response.headers.get("Retry-After")
-            detail = "Gemini is temporarily unavailable or rate limited. Please retry shortly."
+            detail = (
+                f"Gemini is rate limited or at capacity while analyzing {exercise}. "
+                "Retry shortly or try again later."
+            )
             if retry_after and retry_after.isdigit():
-                detail = f"Gemini is temporarily unavailable or rate limited. Retry in about {retry_after} seconds."
-            if provider_detail:
-                detail = f"{detail} Provider message: {useful_detail}"
+                detail = f"{detail} Retry in about {retry_after} seconds."
+            elif retry_after:
+                detail = f"{detail} Follow the Retry-After header before retrying."
+            detail = f"{detail} Provider message: {useful_detail}"
             raise HTTPException(
                 status_code=503,
                 detail=detail,
-                headers={"Retry-After": retry_after} if retry_after else None,
+                headers={"Retry-After": retry_after} if retry_after and retry_after.isdigit() else None,
             )
         raise HTTPException(
             status_code=502,
@@ -402,19 +485,24 @@ async def _analyze_with_gemini(
         if not text:
             response_steps = response_data.get("steps", response_data.get("output", []))
             text = next(
-                part["text"]
-                for step in response_steps
-                if step.get("type") == "model_output"
-                for part in step.get("content", [])
-                if part.get("type") == "text"
+                (
+                    part["text"]
+                    for step in response_steps
+                    if step.get("type") == "model_output"
+                    for part in step.get("content", [])
+                    if part.get("type") == "text" and isinstance(part.get("text"), str)
+                ),
+                None,
             )
-        result = json.loads(text)
-        score = max(0.0, min(10.0, float(result["form_score"])))
-        range_of_motion = max(0.0, min(100.0, float(result["range_of_motion"])))
-        feedback = [str(item)[:500] for item in result["feedback"][:10]]
+        if not isinstance(text, str):
+            raise ValueError("Gemini response did not contain text output")
+        parsed_output = FormAnalysisModelOutput.model_validate_json(text)
+        score = parsed_output.form_score
+        range_of_motion = parsed_output.range_of_motion
+        feedback = [item[:500] for item in parsed_output.feedback]
     except (KeyError, IndexError, TypeError, ValueError, json.JSONDecodeError) as exc:
         raise HTTPException(status_code=502, detail="Form analysis provider returned an invalid result") from exc
-    return score, range_of_motion, feedback, settings.gemini_model
+    return score, range_of_motion, feedback, selected_model
 
 
 async def _upload_gemini_video(video_bytes: bytes, mime_type: str) -> tuple[str, str]:

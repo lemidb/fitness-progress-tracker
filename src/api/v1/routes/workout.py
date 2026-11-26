@@ -1,12 +1,15 @@
 from __future__ import annotations
 
 import logging
+import csv
+import io
 import uuid
 from datetime import datetime, timedelta, timezone
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 import numpy as np
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi.responses import Response
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -248,6 +251,107 @@ async def get_history(
     workouts = result.scalars().unique().all()
     records = [_serialize_session(workout) for workout in workouts]
     return {"records": records, "count": len(records), "limit": limit, "offset": offset}
+
+
+@router.get("/export", response_model=None)
+async def export_workouts(
+    current_user: Annotated[str, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    start_at: datetime | None = None,
+    end_at: datetime | None = None,
+    export_format: Annotated[Literal["json", "csv"], Query(alias="format")] = "json",
+) -> Any:
+    """Export all of the authenticated user's workout sessions and set data."""
+    user_id = _user_uuid(current_user)
+    if start_at is not None and start_at.tzinfo is None:
+        start_at = start_at.replace(tzinfo=timezone.utc)
+    if end_at is not None and end_at.tzinfo is None:
+        end_at = end_at.replace(tzinfo=timezone.utc)
+    if start_at is not None and end_at is not None and end_at < start_at:
+        raise HTTPException(status_code=422, detail="end_at must be greater than or equal to start_at")
+
+    query = (
+        select(WorkoutSession)
+        .options(_session_query())
+        .where(WorkoutSession.user_id == user_id)
+    )
+    if start_at is not None:
+        query = query.where(WorkoutSession.started_at >= start_at)
+    if end_at is not None:
+        query = query.where(WorkoutSession.started_at <= end_at)
+    query = query.order_by(WorkoutSession.started_at.asc())
+
+    result = await db.execute(query)
+    workouts = result.scalars().unique().all()
+    sessions = []
+    entry_count = 0
+    set_count = 0
+    for workout in workouts:
+        serialized = _serialize_session(workout)
+        serialized["exercises"] = serialized.pop("entries")
+        sessions.append(serialized)
+        entry_count += len(workout.entries)
+        set_count += sum(len(entry.sets) for entry in workout.entries)
+
+    if export_format == "csv":
+        output = io.StringIO(newline="")
+        fieldnames = [
+            "session_id", "started_at", "completed_at", "mood", "energy",
+            "sleep_quality", "bodyweight_kg", "session_notes", "exercise_entry_id",
+            "exercise_id", "exercise", "exercise_type", "muscle_group", "sets_count",
+            "total_reps", "entry_rpe", "entry_notes", "form_score", "range_of_motion",
+            "volume", "estimated_1rm", "set_id", "set_number", "reps", "weight_kg", "set_rpe",
+        ]
+        writer = csv.DictWriter(output, fieldnames=fieldnames)
+        writer.writeheader()
+        for session in sessions:
+            for exercise in session["exercises"]:
+                for workout_set in exercise["sets"]:
+                    writer.writerow(
+                        {
+                            "session_id": session["id"],
+                            "started_at": session["started_at"],
+                            "completed_at": session["completed_at"],
+                            "mood": session["mood"],
+                            "energy": session["energy"],
+                            "sleep_quality": session["sleep_quality"],
+                            "bodyweight_kg": session["bodyweight_kg"],
+                            "session_notes": session["notes"],
+                            "exercise_entry_id": exercise["id"],
+                            "exercise_id": exercise["exercise_id"],
+                            "exercise": exercise["exercise"],
+                            "exercise_type": exercise["exercise_type"],
+                            "muscle_group": exercise["muscle_group"],
+                            "sets_count": exercise["sets_count"],
+                            "total_reps": exercise["total_reps"],
+                            "entry_rpe": exercise["rpe"],
+                            "entry_notes": exercise["notes"],
+                            "form_score": exercise["form_score"],
+                            "range_of_motion": exercise["range_of_motion"],
+                            "volume": exercise["volume"],
+                            "estimated_1rm": exercise["estimated_1rm"],
+                            "set_id": workout_set["id"],
+                            "set_number": workout_set["set_number"],
+                            "reps": workout_set["reps"],
+                            "weight_kg": workout_set["weight_kg"],
+                            "set_rpe": workout_set["rpe"],
+                        }
+                    )
+        return Response(
+            content=output.getvalue(),
+            media_type="text/csv",
+            headers={"Content-Disposition": 'attachment; filename="fitness-ai-workouts.csv"'},
+        )
+
+    return {
+        "exported_at": datetime.now(timezone.utc).isoformat(),
+        "start_at": start_at.isoformat() if start_at is not None else None,
+        "end_at": end_at.isoformat() if end_at is not None else None,
+        "session_count": len(sessions),
+        "entry_count": entry_count,
+        "set_count": set_count,
+        "sessions": sessions,
+    }
 
 
 @router.delete("/sessions/{session_id}")
