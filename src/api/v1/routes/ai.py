@@ -21,6 +21,7 @@ from src.core.models.phase2_schemas import (
     AnalyzedSet,
     AnalyzedWorkoutSession,
     ExerciseRecoveryInsight,
+    GoalRecommendationsResponse,
     ExerciseInsightsResponse,
     ExerciseProgressSummary,
     FormAnalysisResponse,
@@ -29,6 +30,8 @@ from src.core.models.phase2_schemas import (
 )
 from src.data.database import get_db
 from src.data.models.fitness import Exercise, WorkoutLog, WorkoutSession
+from src.data.models.training_profile import UserTrainingProfile
+from src.core.services.goal_recommendations import build_goal_recommendations
 
 router = APIRouter(prefix="/ai", tags=["ai"])
 GEMINI_VIDEO_LIMIT = 100 * 1024 * 1024
@@ -252,6 +255,32 @@ async def get_training_analysis(
     workouts = list(result.scalars().unique().all())
     truncated = len(workouts) > limit
     return _build_training_analysis(workouts[:limit], days, truncated)
+
+
+@router.get("/goal-recommendations", response_model=GoalRecommendationsResponse)
+async def get_goal_recommendations(
+    current_user: Annotated[str, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+    days: Annotated[int, Query(ge=7, le=3650)] = 56,
+) -> GoalRecommendationsResponse:
+    """Return transparent, goal-aligned actions from this user's stored profile and logs."""
+    user_id = _user_uuid(current_user)
+    profile_result = await db.execute(
+        select(UserTrainingProfile).where(UserTrainingProfile.user_id == user_id)
+    )
+    profile = profile_result.scalar_one_or_none()
+    cutoff = datetime.now(timezone.utc) - timedelta(days=days)
+    workouts_result = await db.execute(
+        select(WorkoutSession)
+        .options(selectinload(WorkoutSession.entries).selectinload(WorkoutLog.sets))
+        .where(
+            WorkoutSession.user_id == user_id,
+            WorkoutSession.started_at >= cutoff,
+        )
+        .order_by(WorkoutSession.started_at.asc())
+    )
+    workouts = workouts_result.scalars().unique().all()
+    return build_goal_recommendations(profile, workouts, days)
 
 
 @router.get("/insights", response_model=ExerciseInsightsResponse)

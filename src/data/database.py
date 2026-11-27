@@ -60,7 +60,7 @@ def get_engine() -> AsyncEngine:
         )
         engine = create_async_engine(
             async_url,
-            echo=get_settings().app_debug,
+            echo=False,
             pool_pre_ping=True,
             connect_args=connect_args,
         )

@@ -6,6 +6,7 @@ from src.data.models.fitness import (
 	WorkoutSession,
 	WorkoutSet,
 )
+from src.data.models.training_profile import UserTrainingProfile
 
 __all__ = [
 	"CalendarEvent",
@@ -14,4 +15,5 @@ __all__ = [
 	"WorkoutLog",
 	"WorkoutSession",
 	"WorkoutSet",
+	"UserTrainingProfile",
 ]

@@ -35,16 +35,62 @@ def test_calendar_event_normalizes_naive_timestamps_and_rejects_invalid_range():
         )
 
 
+def test_calendar_event_accepts_mobile_alias_payload_and_ignores_ui_only_fields():
+    event = CalendarEventCreate.model_validate(
+        {
+            "workout_name": "Heavy Leg Day",
+            "selected_date": "Nov 28, 2026",
+            "selected_time": "8:20 PM",
+            "location_name": "ET GYM",
+            "mins": 60,
+            "workout_type": "strength",
+            "ui_state": "schedule_sheet",
+        }
+    )
+
+    assert event.title == "Heavy Leg Day"
+    assert event.start == datetime(2026, 11, 28, 20, 20, tzinfo=timezone.utc)
+    assert event.end == datetime(2026, 11, 28, 21, 20, tzinfo=timezone.utc)
+    assert event.location == "ET GYM"
+    assert event.estimated_duration_min == 60
+
+
 def test_phase2_routes_are_mounted():
     routes = {(route.path, method) for route in app.routes for method in getattr(route, "methods", [])}
 
     assert ("/api/v1/calendar/events", "GET") in routes
     assert ("/api/v1/calendar/events", "POST") in routes
-    assert ("/api/v1/calendar/sync", "POST") in routes
-    assert ("/api/v1/auth/connections", "GET") in routes
     assert ("/api/v1/ai/insights", "GET") in routes
     assert ("/api/v1/ai/analyze-form", "POST") in routes
     assert ("/api/v1/ai/training-analysis", "GET") in routes
+    assert ("/api/v1/ai/goal-recommendations", "GET") in routes
+    assert ("/api/v1/auth/profile", "GET") in routes
+    assert ("/api/v1/auth/profile", "PATCH") in routes
+
+
+def test_google_calendar_routes_are_not_exposed_for_mvp():
+    routes = {(route.path, method) for route in app.routes for method in getattr(route, "methods", [])}
+
+    assert ("/api/v1/calendar/sync", "POST") not in routes
+    assert ("/api/v1/auth/connections", "GET") not in routes
+
+
+def test_profile_and_recommendation_schemas_are_exposed_in_openapi():
+    schemas = app.openapi()["components"]["schemas"]
+    profile_fields = schemas["UserTrainingProfileUpdate"]["properties"]
+    recommendation_fields = schemas["GoalRecommendationsResponse"]["properties"]
+
+    assert {
+        "username", "age", "biological_sex", "height_cm", "bodyweight_kg", "unit_system",
+        "training_style", "session_duration_min", "injury_notes",
+    }.issubset(profile_fields)
+    assert "user_id" not in profile_fields
+    assert "profile_context" in recommendation_fields
+    assert "plan" in recommendation_fields
+
+    assert "WorkoutPlan" in schemas
+    assert "WorkoutPlanDay" in schemas
+    assert "WorkoutPlanExercise" in schemas
 
 
 def test_training_analysis_preserves_every_logged_set_and_computes_trend():

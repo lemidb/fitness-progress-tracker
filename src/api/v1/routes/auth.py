@@ -3,18 +3,20 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from fastapi import APIRouter, Depends
+import httpx
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.api.middleware.auth import get_current_user, get_supabase_user
+from src.api.middleware.auth import get_supabase_user
+from src.core.config import get_settings
 from src.data.database import get_db
-from src.data.models.fitness import GoogleCalendarConnection
+from src.data.models.training_profile import UserTrainingProfile as UserTrainingProfileRow
+from src.core.models.phase2_schemas import UserTrainingProfileResponse, UserTrainingProfileUpdate
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -36,30 +38,123 @@ async def me(user: Annotated[dict, Depends(get_supabase_user)]) -> UserProfile:
     )
 
 
-class GoogleCalendarConnectionStatus(BaseModel):
-    connected: bool
-    account_email: str | None = None
-    connected_at: datetime | None = None
-    last_synced_at: datetime | None = None
-
-
-@router.get("/connections")
-async def connections(
-    current_user: Annotated[str, Depends(get_current_user)],
-    db: Annotated[AsyncSession, Depends(get_db)],
-) -> dict[str, Any]:
-    """Return the last successfully verified Google Calendar connection state."""
-    result = await db.execute(
-        select(GoogleCalendarConnection).where(
-            GoogleCalendarConnection.user_id == UUID(current_user)
-        )
+def _profile_response(user: dict, profile: UserTrainingProfileRow | None) -> UserTrainingProfileResponse:
+    metadata = user.get("user_metadata") or {}
+    return UserTrainingProfileResponse(
+        user_id=str(user["id"]),
+        username=metadata.get("username") or metadata.get("name"),
+        email=user.get("email"),
+        goal=profile.goal if profile else None,
+        age=profile.age if profile else None,
+        biological_sex=profile.biological_sex if profile else None,
+        height_cm=float(profile.height_cm) if profile and profile.height_cm is not None else None,
+        weekly_training_days=profile.weekly_training_days if profile else None,
+        experience_level=profile.experience_level if profile else None,
+        training_style=profile.training_style if profile else None,
+        session_duration_min=profile.session_duration_min if profile else None,
+        available_equipment=(profile.available_equipment or []) if profile else [],
+        preferred_muscle_groups=(profile.preferred_muscle_groups or []) if profile else [],
+        avoid_muscle_groups=(profile.avoid_muscle_groups or []) if profile else [],
+        avoid_exercises=(profile.avoid_exercises or []) if profile else [],
+        bodyweight_kg=float(profile.bodyweight_kg) if profile and profile.bodyweight_kg is not None else None,
+        unit_system=(profile.unit_system or "metric") if profile else "metric",
+        injury_notes=profile.injury_notes if profile else None,
     )
-    connection = result.scalar_one_or_none()
-    return {
-        "google_calendar": GoogleCalendarConnectionStatus(
-            connected=bool(connection and connection.is_connected),
-            account_email=connection.account_email if connection else None,
-            connected_at=connection.connected_at if connection else None,
-            last_synced_at=connection.last_synced_at if connection else None,
+
+
+@router.get("/profile", response_model=UserTrainingProfileResponse)
+async def get_profile(
+    user: Annotated[dict, Depends(get_supabase_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> UserTrainingProfileResponse:
+    """Return the authenticated user's training profile and safe defaults."""
+    result = await db.execute(
+        select(UserTrainingProfileRow).where(UserTrainingProfileRow.user_id == UUID(user["id"]))
+    )
+    return _profile_response(user, result.scalar_one_or_none())
+
+
+@router.patch("/profile", response_model=UserTrainingProfileResponse)
+async def update_profile(
+    payload: UserTrainingProfileUpdate,
+    request: Request,
+    user: Annotated[dict, Depends(get_supabase_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> UserTrainingProfileResponse:
+    """Create or partially update the authenticated user's training preferences."""
+    user_id = UUID(user["id"])
+    result = await db.execute(
+        select(UserTrainingProfileRow).where(UserTrainingProfileRow.user_id == user_id)
+    )
+    profile = result.scalar_one_or_none()
+    if profile is None:
+        profile = UserTrainingProfileRow(
+            user_id=user_id,
+            available_equipment=[],
+            preferred_muscle_groups=[],
+            avoid_muscle_groups=[],
+            avoid_exercises=[],
+            unit_system="metric",
         )
-    }
+        db.add(profile)
+
+    profile_values = payload.model_dump(exclude_unset=True)
+    username = profile_values.pop("username", None)
+
+    for field, value in profile_values.items():
+        if field in {"available_equipment", "preferred_muscle_groups", "avoid_muscle_groups", "avoid_exercises"}:
+            value = value or []
+        elif field == "unit_system" and value is None:
+            value = "metric"
+        setattr(profile, field, value)
+
+    try:
+        await db.commit()
+    except Exception as exc:
+        await db.rollback()
+        raise HTTPException(status_code=503, detail="Training profile could not be saved") from exc
+
+    if "username" in payload.model_fields_set:
+        authorization = request.headers.get("authorization")
+        settings = get_settings()
+        if not authorization or not settings.supabase_url or not settings.supabase_anon_key:
+            raise HTTPException(status_code=503, detail="Username could not be updated")
+
+        metadata = dict(user.get("user_metadata") or {})
+        if username is None:
+            metadata.pop("username", None)
+        else:
+            metadata["username"] = username
+
+        try:
+            async with httpx.AsyncClient(timeout=5.0) as client:
+                response = await client.put(
+                    f"{settings.supabase_url.rstrip('/')}/auth/v1/user",
+                    headers={
+                        "apikey": settings.supabase_anon_key,
+                        "Authorization": authorization,
+                    },
+                    json={"data": metadata},
+                )
+        except httpx.HTTPError as exc:
+            raise HTTPException(status_code=503, detail="Username could not be updated") from exc
+
+        if response.status_code not in {200, 201}:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="Supabase rejected the username update",
+            )
+
+        try:
+            updated_user = response.json()
+            updated_metadata = updated_user.get("user_metadata")
+            if isinstance(updated_metadata, dict):
+                metadata = updated_metadata
+        except ValueError:
+            pass
+
+        user = dict(user)
+        user["user_metadata"] = metadata
+
+    return _profile_response(user, profile)
+

@@ -2,7 +2,7 @@
 
 FastAPI is the business API for Fitness AI. Supabase Auth provides registered-user identity, and Supabase PostgreSQL stores the exercise catalog, workout sessions, exercise entries, and individual sets. Mobile clients authenticate with Supabase, then send the Supabase access token to this API. The API derives user ownership from the validated token; clients must not send a `user_id` for workout operations.
 
-Google Calendar scheduling and AI Labs endpoints are available for Phase 2. Calendar OAuth tokens are passed per request and are not stored by the API.
+The MVP uses manual, Supabase-backed calendar events. Google Calendar synchronization is deferred and not exposed to the mobile app.
 
 ## Local Setup
 
@@ -23,6 +23,8 @@ Configure `.env` with:
 Before starting the API, run [`scripts/migrate_supabase_workouts.sql`](scripts/migrate_supabase_workouts.sql) once in the Supabase SQL Editor. It preserves existing workout/history tables under `legacy_*` names, creates normalized session/log/set tables, and removes direct anonymous/authenticated table access. It does not delete Supabase Auth users. Review and back up the legacy tables before later dropping them.
 
 Then run [`scripts/migrate_supabase_calendar.sql`](scripts/migrate_supabase_calendar.sql) once. It preserves unowned legacy calendar rows in a locked-down `legacy_calendar_events` table, creates the UUID-owned calendar and connection tables, and installs owner-scoped RLS. Existing legacy events are intentionally not assigned to a user because their ownership cannot be established reliably.
+
+Run [`scripts/migrate_user_training_profiles.sql`](scripts/migrate_user_training_profiles.sql) to create the UUID-owned profile-preferences table and owner policy used by training recommendations.
 
 Phase 2 server configuration may include `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET` (if required by the OAuth client), `GOOGLE_CALENDAR_ID` (defaults to `primary`), `GEMINI_API_KEY`, `GEMINI_MODEL` (defaults to `gemini-2.5-flash`), and `GEMINI_FALLBACK_MODEL` (defaults to `gemini-3.5-flash-lite`). Form analysis requests use low thinking overhead and try the fallback model when the primary is rate limited or at capacity. Never put these values in Flutter. To enable live form analysis, create a Gemini API key in [Google AI Studio](https://aistudio.google.com/apikey), enable the Gemini API for the associated Google project, set `GEMINI_API_KEY` in the backend `.env`, and restart FastAPI. Check both models are available to that key/project if Google returns a model-not-found or permission error. For quota-independent endpoint testing, set `GEMINI_MOCK_MODE=true` in a non-production environment; responses are explicitly labeled as mock and this option is rejected in production. Calendar sync requires Google Calendar read access; live form analysis returns `503` until the Gemini key is configured.
 
@@ -79,6 +81,8 @@ Authorization: Bearer <supabase-access-token>
 
 `GET /api/v1/auth/me` validates the token with Supabase Auth and returns the authenticated profile. FastAPI does not issue or refresh authentication tokens.
 
+`GET /api/v1/auth/profile` returns the signed-in user's goal and preferences with safe defaults. `PATCH /api/v1/auth/profile` updates only supplied fields; send `null` to clear nullable fields. Fields include goal, age (13–120), biological sex (`male`, `female`, `other`, `prefer_not_to_say`), height in cm (50–300), bodyweight in kg (20–300), unit system, weekly training days (1–7), experience, training style, session duration (15–300 minutes), equipment, muscle preferences/exclusions, avoided exercises, and injury notes. The request also accepts `sex`, `preferred_split`, and `limitations` as aliases. User ownership always comes from the verified token.
+
 ## Core API
 
 - `GET /api/v1/exercises?search=bench&muscle_group=chest`: authenticated exercise catalog search.
@@ -91,11 +95,12 @@ Authorization: Bearer <supabase-access-token>
 - `GET /api/v1/workout/progress/{exercise}?days=365`: per-set-derived weight, volume, 1RM trends, and PRs.
 - `GET /api/v1/calendar/events?days_ahead=7`: list owned events for 7, 14, or 30 days; optional `start_at` and `end_at` allow an explicit range.
 - `POST /api/v1/calendar/events`: create a manual event using `title`, `start`, `end`, optional `description`/`location`, `type`, `estimated_duration_min`, and `estimated_volume`.
-- `POST /api/v1/calendar/sync`: sync workout-related events from Google Calendar. Body: `{"access_token":"...","refresh_token":"...","days_ahead":7}`. Tokens are never persisted; a refresh token is optional.
-- `GET /api/v1/auth/connections`: return the last verified Google Calendar connection and sync state.
+- `POST /api/v1/calendar/sync`: deferred Google Calendar integration; currently returns `410 Gone`.
+- `GET /api/v1/auth/connections`: deferred Google Calendar connection status; currently returns `410 Gone`.
 - `GET /api/v1/ai/insights?exercise={exercise_id}`: derive warm-ups and conservative 1RM/next-session estimates from the caller's logged sets.
 - `POST /api/v1/ai/analyze-form`: multipart form with `exercise` and exactly one of `video` (video file, up to 100 MB) or `video_url` (public YouTube URL). Private/unlisted videos are not readable by Gemini; upload a local video exported from the phone instead. Uploaded files are deleted from Gemini after analysis and are not stored by FastAPI. Returned coaching feedback is model-generated and is not medical advice.
 - `GET /api/v1/ai/training-analysis?days=365&limit=200`: user-scoped longitudinal analysis including every logged set's reps, load, RPE, volume, and estimated 1RM, plus session summaries, exercise trends, and general progression/recovery guidance. Results are bounded to at most 500 sessions per request; `truncated=true` signals that the requested window exceeded the session limit.
+- `GET /api/v1/ai/goal-recommendations?days=56`: user-scoped `do` and `dont` actions based on the saved profile and actual logged sessions, entries, sets, RPE, and session recovery metrics. The additive `profile_context` returns the inputs used and a raw BMI calculation when height and bodyweight exist; BMI is not classified or presented as a diagnosis. Each item reports its rule, evidence/reasoning, and actionable/clear/insufficient-data status. Unknown equipment fails closed for exercise-specific advice; injury notes suppress exercise-specific coaching.
 
 Example log request. Parent exercise entries store only total sets and total reps; weights exist only on individual sets:
 
