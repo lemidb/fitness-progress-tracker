@@ -5,6 +5,8 @@ import 'package:intl/intl.dart';
 import '../../core/formatting/icon_utils.dart';
 import 'application/history_provider.dart';
 import 'data/history_repository.dart';
+import 'presentation/export_workout_sheet.dart';
+import '../../theme/app_theme.dart';
 
 class HistoryScreen extends ConsumerStatefulWidget {
   const HistoryScreen({super.key});
@@ -32,6 +34,19 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
         title: const Text('Workout History'),
         actions: [
           IconButton(
+            icon: const Icon(Icons.download),
+            tooltip: 'Export Workouts',
+            onPressed: () {
+              showModalBottomSheet(
+                context: context,
+                isScrollControlled: true,
+                backgroundColor: theme.colorScheme.surface,
+                shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+                builder: (ctx) => const ExportWorkoutSheet(),
+              );
+            },
+          ),
+          IconButton(
             icon: const Icon(Icons.refresh),
             onPressed: () => ref.invalidate(workoutHistoryProvider),
           )
@@ -53,7 +68,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                   hintText: 'Search exercise...',
                   prefixIcon: const Icon(Icons.search),
                   filled: true,
-                  fillColor: theme.colorScheme.surfaceContainerHighest.withOpacity(0.5),
+                  fillColor: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(16),
                     borderSide: BorderSide.none,
@@ -71,7 +86,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      const Icon(Icons.error_outline, size: 64, color: Colors.redAccent),
+                      const Icon(Icons.error_outline, size: 64, color: AppTheme.errorRose),
                       const SizedBox(height: 16),
                       Text(e.toString().replaceAll('Exception: ', ''), textAlign: TextAlign.center, style: theme.textTheme.bodyLarge),
                       const SizedBox(height: 16),
@@ -115,7 +130,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
           Container(
             padding: const EdgeInsets.all(24),
             decoration: BoxDecoration(
-              color: theme.colorScheme.primaryContainer.withOpacity(0.5),
+              color: theme.colorScheme.primaryContainer.withValues(alpha: 0.5),
               shape: BoxShape.circle,
             ),
             child: Icon(Icons.history, size: 64, color: theme.colorScheme.primary),
@@ -134,7 +149,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
   }
 
   Widget _buildSessionCard(BuildContext context, WidgetRef ref, ThemeData theme, record) {
-    final date = DateTime.tryParse(record.startedAt) ?? DateTime.now();
+    final date = record.startedAt;
     final formattedDate = DateFormat('MMM d, yyyy • h:mm a').format(date);
 
     return Card(
@@ -164,7 +179,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                   ),
                 ),
                 IconButton(
-                  icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
+                  icon: const Icon(Icons.delete_outline, color: AppTheme.errorRose),
                   onPressed: () async {
                     final confirm = await showDialog<bool>(
                       context: context,

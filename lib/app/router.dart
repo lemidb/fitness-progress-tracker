@@ -12,6 +12,8 @@ import '../features/history/history_screen.dart';
 import '../features/progress/progress_screen.dart';
 import '../features/calendar/presentation/calendar_screen.dart';
 import '../features/ai_labs/presentation/ai_labs_screen.dart';
+import '../features/onboarding/presentation/onboarding_screen.dart';
+import '../features/recommendations/presentation/recommendations_screen.dart';
 
 // Manually define the provider to avoid build_runner/generator crashes
 final routerProvider = Provider<GoRouter>((ref) {
@@ -43,6 +45,14 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/calendar',
         builder: (context, state) => const CalendarScreen(),
+      ),
+      GoRoute(
+        path: '/onboarding',
+        builder: (context, state) => const OnboardingScreen(),
+      ),
+      GoRoute(
+        path: '/recommendations',
+        builder: (context, state) => const GoalRecommendationsScreen(),
       ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {
@@ -77,14 +87,6 @@ final routerProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: '/progress',
-                builder: (context, state) => const ProgressScreen(),
-              ),
-            ],
-          ),
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: '/ai-labs',
                 builder: (context, state) => const AiLabsScreen(),
               ),
             ],

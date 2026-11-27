@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
-import '../application/calendar_provider.dart';
+
 import '../../../core/formatting/icon_utils.dart';
+import '../application/calendar_provider.dart';
 import 'create_event_sheet.dart';
 
 class CalendarScreen extends ConsumerWidget {
@@ -21,8 +22,9 @@ class CalendarScreen extends ConsumerWidget {
           IconButton(
             icon: const Icon(Icons.sync),
             onPressed: () {
+              ref.invalidate(calendarEventsProvider);
               ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Go to Profile to connect Google Calendar.')),
+                const SnackBar(content: Text('Calendar schedule refreshed.')),
               );
             },
           ),
@@ -39,29 +41,135 @@ class CalendarScreen extends ConsumerWidget {
                 ButtonSegment(value: 30, label: Text('30 Days')),
               ],
               selected: {daysAhead},
-              onSelectionChanged: (set) => ref.read(calendarDaysAheadProvider.notifier).state = set.first,
+              onSelectionChanged: (set) =>
+                  ref.read(calendarDaysAheadProvider.notifier).state = set.first,
             ),
           ),
           Expanded(
             child: eventsAsync.when(
               loading: () => const Center(child: CircularProgressIndicator()),
               error: (e, st) => Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(e.toString().replaceAll('Exception: ', '')),
-                    const SizedBox(height: 16),
-                    FilledButton(
-                      onPressed: () => ref.invalidate(calendarEventsProvider),
-                      child: const Text('Retry'),
+                child: Padding(
+                  padding: const EdgeInsets.all(24.0),
+                  child: Card(
+                    elevation: 0,
+                    color: theme.colorScheme.surface,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(20),
+                      side: BorderSide(color: theme.colorScheme.outlineVariant),
                     ),
-                  ],
+                    child: Padding(
+                      padding: const EdgeInsets.all(28),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(16),
+                            decoration: BoxDecoration(
+                              color: theme.colorScheme.surfaceContainerHighest,
+                              shape: BoxShape.circle,
+                            ),
+                            child: Icon(Icons.event_note, size: 40, color: theme.colorScheme.primary),
+                          ),
+                          const SizedBox(height: 16),
+                          Text(
+                            'No Workouts Scheduled',
+                            style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            'Plan your upcoming workouts and training sessions.',
+                            textAlign: TextAlign.center,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                          const SizedBox(height: 20),
+                          FilledButton.icon(
+                            onPressed: () {
+                              showModalBottomSheet(
+                                context: context,
+                                isScrollControlled: true,
+                                backgroundColor: theme.colorScheme.surface,
+                                shape: const RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+                                ),
+                                builder: (ctx) => const CreateEventSheet(),
+                              );
+                            },
+                            icon: const Icon(Icons.add),
+                            label: const Text('Schedule Workout'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                 ),
               ),
               data: (events) {
                 if (events.isEmpty) {
-                  return const Center(child: Text('No upcoming workouts scheduled.'));
+                  return Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24.0),
+                      child: Card(
+                        elevation: 0,
+                        color: theme.colorScheme.surface,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(20),
+                          side: BorderSide(color: theme.colorScheme.outlineVariant),
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.all(28),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.all(16),
+                                decoration: BoxDecoration(
+                                  color: theme.colorScheme.surfaceContainerHighest,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: Icon(Icons.event_note, size: 40, color: theme.colorScheme.primary),
+                              ),
+                              const SizedBox(height: 16),
+                              Text(
+                                'No Workouts Scheduled',
+                                style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                'Plan your upcoming workouts and training sessions.',
+                                textAlign: TextAlign.center,
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                              const SizedBox(height: 20),
+                              FilledButton.icon(
+                                onPressed: () {
+                                  showModalBottomSheet(
+                                    context: context,
+                                    isScrollControlled: true,
+                                    backgroundColor: theme.colorScheme.surface,
+                                    shape: const RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+                                    ),
+                                    builder: (ctx) => const CreateEventSheet(),
+                                  );
+                                },
+                                icon: const Icon(Icons.add),
+                                label: const Text('Schedule Workout'),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
                 }
+
                 return ListView.builder(
                   padding: const EdgeInsets.all(16),
                   itemCount: events.length,
@@ -69,7 +177,12 @@ class CalendarScreen extends ConsumerWidget {
                     final event = events[index];
                     final date = DateFormat('EEEE, MMM d • h:mm a').format(event.startAt);
                     return Card(
-                      margin: const EdgeInsets.only(bottom: 16),
+                      margin: const EdgeInsets.only(bottom: 12),
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
+                        side: BorderSide(color: theme.colorScheme.outlineVariant),
+                      ),
                       child: Padding(
                         padding: const EdgeInsets.all(16),
                         child: Column(
@@ -86,8 +199,14 @@ class CalendarScreen extends ConsumerWidget {
                                   child: Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
-                                      Text(event.title, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
-                                      Text(date, style: theme.textTheme.labelMedium?.copyWith(color: theme.colorScheme.primary)),
+                                      Text(
+                                        event.title,
+                                        style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                                      ),
+                                      Text(
+                                        date,
+                                        style: theme.textTheme.labelMedium?.copyWith(color: theme.colorScheme.primary),
+                                      ),
                                     ],
                                   ),
                                 ),
@@ -95,7 +214,7 @@ class CalendarScreen extends ConsumerWidget {
                                   Text('${event.estimatedDurationMin}m', style: theme.textTheme.labelSmall),
                               ],
                             ),
-                            if (event.location != null) ...[
+                            if (event.location != null && event.location!.isNotEmpty) ...[
                               const SizedBox(height: 12),
                               Row(
                                 children: [
@@ -111,9 +230,9 @@ class CalendarScreen extends ConsumerWidget {
                                 width: double.infinity,
                                 padding: const EdgeInsets.all(12),
                                 decoration: BoxDecoration(
-                                  color: theme.colorScheme.secondaryContainer.withOpacity(0.5),
+                                  color: theme.colorScheme.secondaryContainer.withValues(alpha: 0.5),
                                   borderRadius: BorderRadius.circular(12),
-                                  border: Border.all(color: theme.colorScheme.secondary.withOpacity(0.3)),
+                                  border: Border.all(color: theme.colorScheme.secondary.withValues(alpha: 0.3)),
                                 ),
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -122,7 +241,13 @@ class CalendarScreen extends ConsumerWidget {
                                       children: [
                                         Icon(Icons.auto_awesome, size: 16, color: theme.colorScheme.secondary),
                                         const SizedBox(width: 8),
-                                        Text('AI Warm-up Routine', style: theme.textTheme.titleSmall?.copyWith(color: theme.colorScheme.secondary)),
+                                        Text(
+                                          'AI Warm-up Routine',
+                                          style: theme.textTheme.titleSmall?.copyWith(
+                                            color: theme.colorScheme.secondary,
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
                                       ],
                                     ),
                                     const SizedBox(height: 8),
@@ -148,7 +273,9 @@ class CalendarScreen extends ConsumerWidget {
             context: context,
             isScrollControlled: true,
             backgroundColor: theme.colorScheme.surface,
-            shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+            shape: const RoundedRectangleBorder(
+              borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+            ),
             builder: (ctx) => const CreateEventSheet(),
           );
         },

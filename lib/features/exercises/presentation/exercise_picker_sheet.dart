@@ -5,6 +5,7 @@ import '../../../core/models/exercise.dart';
 import '../../../core/formatting/icon_utils.dart';
 import '../data/exercise_repository.dart';
 import '../../workout/application/workout_builder_notifier.dart';
+import '../../../theme/app_theme.dart';
 
 // Auto-fetches list of exercises based on current search state
 final exerciseSearchProvider = StateProvider<String>((ref) => '');
@@ -53,7 +54,7 @@ class _ExercisePickerSheetState extends ConsumerState<ExercisePickerSheet> {
                   width: 40,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: theme.colorScheme.onSurfaceVariant.withOpacity(0.4),
+                    color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.4),
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
@@ -77,7 +78,7 @@ class _ExercisePickerSheetState extends ConsumerState<ExercisePickerSheet> {
                 hintText: 'Search library...',
                 prefixIcon: const Icon(Icons.search),
                 filled: true,
-                fillColor: theme.colorScheme.surfaceContainerHighest.withOpacity(0.5),
+                fillColor: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(16),
                   borderSide: BorderSide.none,
@@ -98,7 +99,7 @@ class _ExercisePickerSheetState extends ConsumerState<ExercisePickerSheet> {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      const Icon(Icons.error_outline, size: 48, color: Colors.redAccent),
+                      const Icon(Icons.error_outline, size: 48, color: AppTheme.errorRose),
                       const SizedBox(height: 16),
                       Text(e.toString().replaceAll('Exception: ', ''), textAlign: TextAlign.center, style: theme.textTheme.bodyLarge),
                       const SizedBox(height: 16),

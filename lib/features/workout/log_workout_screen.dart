@@ -6,6 +6,7 @@ import '../exercises/presentation/exercise_picker_sheet.dart';
 import '../ai_labs/application/training_analysis_provider.dart';
 import 'application/workout_builder_notifier.dart';
 import 'data/workout_repository.dart';
+import '../../theme/app_theme.dart';
 
 class LogWorkoutScreen extends ConsumerWidget {
   const LogWorkoutScreen({super.key});
@@ -38,13 +39,13 @@ class LogWorkoutScreen extends ConsumerWidget {
                   ref.invalidate(trainingAnalysisProvider);
                   if (context.mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Session Saved Successfully!'), backgroundColor: Colors.green),
+                      const SnackBar(content: Text('Session Saved Successfully!'), backgroundColor: AppTheme.successEmerald),
                     );
                   }
                 } catch (e) {
                    if (context.mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('Error: $e'), backgroundColor: Colors.red),
+                      SnackBar(content: Text('Error: $e'), backgroundColor: AppTheme.errorRose),
                     );
                   }
                 }
@@ -124,20 +125,20 @@ class LogWorkoutScreen extends ConsumerWidget {
                       ref.invalidate(trainingAnalysisProvider);
                       if (context.mounted) {
                         ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('Exercise Saved Successfully!'), backgroundColor: Colors.green),
+                          const SnackBar(content: Text('Exercise Saved Successfully!'), backgroundColor: AppTheme.successEmerald),
                         );
                       }
                     } catch (e) {
                       if (context.mounted) {
                         ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text('Error: $e'), backgroundColor: Colors.red),
+                          SnackBar(content: Text('Error: $e'), backgroundColor: AppTheme.errorRose),
                         );
                       }
                     }
                   },
                 ),
                 IconButton(
-                  icon: const Icon(Icons.close, color: Colors.redAccent),
+                  icon: const Icon(Icons.close, color: AppTheme.errorRose),
                   onPressed: () => ref.read(workoutBuilderProvider.notifier).removeEntry(entryIndex),
                 )
               ],
@@ -260,29 +261,44 @@ class LogWorkoutScreen extends ConsumerWidget {
           InkWell(
             onTap: () => showExercisePicker(context),
             borderRadius: BorderRadius.circular(24),
-            child: Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 24),
-              decoration: BoxDecoration(
-                color: theme.colorScheme.surface,
-                borderRadius: BorderRadius.circular(24),
-                border: Border.all(color: theme.colorScheme.primary.withOpacity(0.5), width: 2),
-                boxShadow: [
-                  BoxShadow(color: theme.colorScheme.primary.withOpacity(0.1), blurRadius: 20, offset: const Offset(0, 10)),
-                ],
-              ),
-              child: Column(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(color: theme.colorScheme.primaryContainer, shape: BoxShape.circle),
-                    child: Icon(Icons.add_task, size: 48, color: theme.colorScheme.primary),
-                  ),
-                  const SizedBox(height: 24),
-                  Text('Start Your Workout', style: theme.textTheme.headlineSmall?.copyWith(color: theme.colorScheme.primary, fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 8),
-                  Text('Tap to search the library and add your first exercise.', textAlign: TextAlign.center, style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
-                ],
+            child: AppGymImage(
+              assetPath: AppAssets.workoutHeader,
+              height: 250,
+              borderRadius: BorderRadius.circular(24),
+              fallbackIcon: Icons.add_task,
+              fallbackGradientColors: [
+                theme.colorScheme.surfaceContainerHighest,
+                theme.colorScheme.surface,
+              ],
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(24),
+                  border: Border.all(color: theme.colorScheme.primary, width: 2),
+                  color: Colors.black.withValues(alpha: 0.35),
+                ),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(color: theme.colorScheme.primary, shape: BoxShape.circle),
+                      child: const Icon(Icons.add_task, size: 36, color: Color(0xFF0B0D12)),
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      'Start Your Workout',
+                      style: theme.textTheme.headlineSmall?.copyWith(color: Colors.white, fontWeight: FontWeight.bold),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Tap to search the library and add your first exercise.',
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.bodyMedium?.copyWith(color: Colors.white.withValues(alpha: 0.8)),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
