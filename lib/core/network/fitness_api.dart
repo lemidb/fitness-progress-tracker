@@ -76,6 +76,18 @@ class FitnessApi {
     return UserProfile.fromJson(data as Map<String, dynamic>);
   }
 
+  Future<Map<String, dynamic>> deleteAccount() async {
+    try {
+      final response = await _dio.delete<dynamic>('/api/v1/auth/account');
+      if (response.data is Map<String, dynamic>) {
+        return response.data as Map<String, dynamic>;
+      }
+      return {'deleted': true, 'message': 'Your account and associated data have been permanently deleted.'};
+    } on DioException catch (error) {
+      throw mapDioError(error);
+    }
+  }
+
   Future<GoalRecommendationsResponse> getGoalRecommendations({int days = 56}) async {
     final data = await _get('/api/v1/ai/goal-recommendations', query: {'days': days});
     return GoalRecommendationsResponse.fromJson(data as Map<String, dynamic>);
