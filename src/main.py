@@ -74,7 +74,7 @@ app = FastAPI(
         "Fitness tracking API using Supabase Auth for identity and PostgreSQL "
         "for exercise catalogs, workouts, history, and progress."
     ),
-    docs_url="/docs" if settings.app_debug else None,
+    docs_url="/docs",
     redoc_url="/redoc" if settings.app_debug else None,
     lifespan=lifespan,
 )

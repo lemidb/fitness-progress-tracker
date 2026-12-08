@@ -26,6 +26,8 @@ Then run [`scripts/migrate_supabase_calendar.sql`](scripts/migrate_supabase_cale
 
 Run [`scripts/migrate_user_training_profiles.sql`](scripts/migrate_user_training_profiles.sql) to create the UUID-owned profile-preferences table and owner policy used by training recommendations.
 
+Manually run [`scripts/migrate_account_deletion.sql`](scripts/migrate_account_deletion.sql) in the Supabase SQL Editor for your project to audit references to `auth.users` and make every application-owned public foreign key that references it cascade on account deletion; adding the file to this repository does not apply it to Supabase. Configure `SUPABASE_SERVICE_ROLE_KEY` on the server only; it is used exclusively by the authenticated account-deletion endpoint. `DELETE /api/v1/auth/account` removes the signed-in user's Auth identity and data. A mobile client may first offer `GET /api/v1/workout/export`; exporting is optional and independent of deletion.
+
 Phase 2 server configuration may include `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET` (if required by the OAuth client), `GOOGLE_CALENDAR_ID` (defaults to `primary`), `GEMINI_API_KEY`, `GEMINI_MODEL` (defaults to `gemini-2.5-flash`), and `GEMINI_FALLBACK_MODEL` (defaults to `gemini-3.5-flash-lite`). Form analysis requests use low thinking overhead and try the fallback model when the primary is rate limited or at capacity. Never put these values in Flutter. To enable live form analysis, create a Gemini API key in [Google AI Studio](https://aistudio.google.com/apikey), enable the Gemini API for the associated Google project, set `GEMINI_API_KEY` in the backend `.env`, and restart FastAPI. Check both models are available to that key/project if Google returns a model-not-found or permission error. For quota-independent endpoint testing, set `GEMINI_MOCK_MODE=true` in a non-production environment; responses are explicitly labeled as mock and this option is rejected in production. Calendar sync requires Google Calendar read access; live form analysis returns `503` until the Gemini key is configured.
 
 The app checks database connectivity at startup. It does not create or migrate production tables automatically.
@@ -50,7 +52,7 @@ Compose no longer starts a second PostgreSQL database. Redis is retained for the
 
 The repository includes [`render.yaml`](render.yaml), which configures a native Python web service with `/health` checks and a lean dependency list in [`requirements-render.txt`](requirements-render.txt). Connect the GitHub repository to Render, select **New → Blueprint**, and create the service from the `main` branch. Set these values in the Render service environment:
 
-- Required for API startup and authenticated MVP routes: `DATABASE_URL` (Supabase PostgreSQL connection string, pooler URL with SSL as appropriate), `SUPABASE_URL`, and `SUPABASE_ANON_KEY` (Supabase public/anon key used only to verify access tokens).
+- Required for API startup and authenticated MVP routes: `DATABASE_URL` (Supabase PostgreSQL connection string, pooler URL with SSL as appropriate), `SUPABASE_URL`, and `SUPABASE_ANON_KEY` (Supabase public/anon key used only to verify access tokens). Set `SUPABASE_SERVICE_ROLE_KEY` on the server to enable permanent account deletion; never expose it to the mobile app.
 - Required for AI video analysis: `GEMINI_API_KEY` from Google AI Studio. `GEMINI_MODEL` defaults to `gemini-2.5-flash` and can be changed if another supported model is enabled for the key/project.
 - Google Calendar sync: `GOOGLE_CALENDAR_ID` defaults to `primary`. `GOOGLE_OAUTH_CLIENT_ID` is needed if the backend must refresh an expired access token; `GOOGLE_OAUTH_CLIENT_SECRET` is needed only for OAuth client types that require it. Flutter must obtain Calendar read scope and pass the user's OAuth access token (and refresh token when available) to the API.
 - Runtime values already set by the Blueprint: `APP_ENV=production`, `APP_DEBUG=false`, `PYTHON_VERSION=3.12.10`. Render supplies `PORT`; do not set it manually.
@@ -80,6 +82,8 @@ Authorization: Bearer <supabase-access-token>
 ```
 
 `GET /api/v1/auth/me` validates the token with Supabase Auth and returns the authenticated profile. FastAPI does not issue or refresh authentication tokens.
+
+`DELETE /api/v1/auth/account` permanently deletes the identity represented by the active bearer token, along with its account-owned PostgreSQL data. It accepts no user ID. The client can optionally call `GET /api/v1/workout/export` first to let the user save their workout data.
 
 `GET /api/v1/auth/profile` returns the signed-in user's goal and preferences with safe defaults. `PATCH /api/v1/auth/profile` updates only supplied fields; send `null` to clear nullable fields. Fields include goal, age (13–120), biological sex (`male`, `female`, `other`, `prefer_not_to_say`), height in cm (50–300), bodyweight in kg (20–300), unit system, weekly training days (1–7), experience, training style, session duration (15–300 minutes), equipment, muscle preferences/exclusions, avoided exercises, and injury notes. The request also accepts `sex`, `preferred_split`, and `limitations` as aliases. User ownership always comes from the verified token.
 

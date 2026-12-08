@@ -1,15 +1,15 @@
 """Profile endpoint backed by the verified Supabase Auth identity."""
 from __future__ import annotations
 
-from typing import Annotated
-
-from typing import Any
+import logging
+from typing import Annotated, Any
 from uuid import UUID
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel
-from sqlalchemy import select
+from sqlalchemy import select, text
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.api.middleware.auth import get_supabase_user
@@ -19,12 +19,25 @@ from src.data.models.training_profile import UserTrainingProfile as UserTraining
 from src.core.models.phase2_schemas import UserTrainingProfileResponse, UserTrainingProfileUpdate
 
 router = APIRouter(prefix="/auth", tags=["auth"])
+logger = logging.getLogger(__name__)
+
+_UNLINKED_USER_DATA_TABLES = (
+    "legacy_workout_sets",
+    "legacy_history_records",
+    "user_profiles",
+    "google_tokens",
+)
 
 
 class UserProfile(BaseModel):
     user_id: str
     username: str | None = None
     email: str | None = None
+
+
+class AccountDeletionResponse(BaseModel):
+    deleted: bool
+    message: str
 
 
 @router.get("/me", response_model=UserProfile)
@@ -35,6 +48,114 @@ async def me(user: Annotated[dict, Depends(get_supabase_user)]) -> UserProfile:
         user_id=str(user["id"]),
         username=metadata.get("username") or metadata.get("name"),
         email=user.get("email"),
+    )
+
+
+@router.delete("/account", response_model=AccountDeletionResponse)
+async def delete_account(
+    user: Annotated[dict, Depends(get_supabase_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> AccountDeletionResponse:
+    """Permanently delete the authenticated user's Supabase and application data."""
+    settings = get_settings()
+    if not settings.supabase_url or not settings.supabase_service_role_key:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Supabase account deletion is not configured",
+        )
+
+    user_id = str(UUID(user["id"]))
+    try:
+        orphan_tables = await db.execute(
+            text(
+                """
+                SELECT DISTINCT table_column.table_name
+                FROM information_schema.columns AS table_column
+                WHERE table_column.table_schema = 'public'
+                  AND table_column.column_name = 'user_id'
+                  AND table_column.table_name IN (
+                      'legacy_workout_sets',
+                      'legacy_history_records',
+                      'user_profiles',
+                      'google_tokens'
+                  )
+                  AND NOT EXISTS (
+                      SELECT 1
+                      FROM pg_constraint AS constraint_row
+                      WHERE constraint_row.contype = 'f'
+                        AND constraint_row.conrelid =
+                            to_regclass(format('%I.%I', table_column.table_schema, table_column.table_name))
+                        AND constraint_row.confrelid = 'auth.users'::regclass
+                  )
+                """
+            )
+        )
+        for table_name in orphan_tables.scalars().all():
+            if table_name not in _UNLINKED_USER_DATA_TABLES:
+                raise RuntimeError("Unexpected table returned during account cleanup")
+            await db.execute(
+                text(
+                    f'DELETE FROM public."{table_name}" '
+                    "WHERE user_id::text = :user_id"
+                ),
+                {"user_id": user_id},
+            )
+    except (SQLAlchemyError, RuntimeError) as exc:
+        await db.rollback()
+        logger.exception("Could not prepare account data deletion for user=%s", user_id)
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Account data could not be prepared for deletion",
+        ) from exc
+
+    try:
+        async with httpx.AsyncClient(timeout=30.0) as client:
+            response = await client.delete(
+                f"{settings.supabase_url.rstrip('/')}/auth/v1/admin/users/{user_id}",
+                headers={
+                    "apikey": settings.supabase_service_role_key,
+                    "Authorization": f"Bearer {settings.supabase_service_role_key}",
+                },
+            )
+    except httpx.HTTPError as exc:
+        await db.rollback()
+        logger.warning("Supabase account deletion request failed for user=%s", user_id)
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Supabase account deletion is temporarily unavailable",
+        ) from exc
+
+    if response.status_code not in {200, 204}:
+        await db.rollback()
+        logger.warning(
+            "Supabase Admin API rejected account deletion for user=%s with status=%s",
+            user_id,
+            response.status_code,
+        )
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Supabase could not delete the account",
+        )
+
+    try:
+        await db.commit()
+    except SQLAlchemyError as exc:
+        await db.rollback()
+        logger.exception(
+            "Supabase account was deleted but legacy data cleanup failed for user=%s",
+            user_id,
+        )
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=(
+                "The Supabase account was deleted, but remaining data cleanup failed; "
+                "contact support"
+            ),
+        ) from exc
+
+    return AccountDeletionResponse(
+        deleted=True,
+        message="Your account and associated data have been permanently deleted.",
     )
 
 

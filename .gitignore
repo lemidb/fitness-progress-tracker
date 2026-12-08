@@ -55,3 +55,4 @@ htmlcov/
 *.log
 logs/
 credentials/*.json
+/myenv312
