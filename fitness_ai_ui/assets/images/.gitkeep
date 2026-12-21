@@ -1,0 +1,7 @@
+# Assets directory for custom gym visuals
+# Expected asset slots:
+# - assets/images/hero_gym.jpg
+# - assets/images/workout_bg.jpg
+# - assets/images/ai_labs_header.jpg
+# - assets/images/profile_banner.jpg
+# - assets/images/exercise_placeholder.jpg
