@@ -222,7 +222,10 @@ def _collect_history(workouts: list[WorkoutSession], profile: Any):
                 item["points"].get(str(session.id), 0.0), best_1rm
             )
 
-        poor_recovery = session.energy <= 4 or session.sleep_quality <= 4
+        # Unrecorded check-ins (NULL) are not evidence of poor recovery.
+        poor_recovery = (session.energy is not None and session.energy <= 4) or (
+            session.sleep_quality is not None and session.sleep_quality <= 4
+        )
         if poor_recovery:
             low_recovery_sessions += 1
         average_rpe = sum(session_rpes) / len(session_rpes) if session_rpes else None
@@ -772,6 +775,29 @@ def _build_workout_plan(profile: Any, workouts: list[WorkoutSession]) -> Workout
     )
 
 
+def _injury_cautions(profile: Any) -> tuple[list[TrainingRecommendation], list[TrainingRecommendation]]:
+    """Safety notes added alongside (not instead of) data-driven recommendations."""
+    injury_notes = str(_read(profile, "injury_notes", "") or "").strip()
+    if not injury_notes:
+        return [], []
+    return (
+        [_item(
+            "injury_limitations",
+            "Respect your movement limitations",
+            "Train only movements and ranges of motion you have been cleared to perform; skip or swap any recommended exercise that aggravates your noted limitation.",
+            "Your profile includes injury or movement-limitation notes, which the evaluator cannot map to medical exercise clearance.",
+            "caution",
+        )],
+        [_item(
+            "injury_exercise_safety",
+            "Don't let automated advice override clinical guidance",
+            "Do not use these recommendations to override a clinician's restrictions or to continue movements that worsen symptoms.",
+            "Free-text limitations are not interpreted as a diagnosis; the plan only excludes movements matching common keywords.",
+            "caution",
+        )],
+    )
+
+
 def build_goal_recommendations(
     profile: Any,
     workouts: list[WorkoutSession],
@@ -796,36 +822,15 @@ def build_goal_recommendations(
             plan=None,
         )
 
-    injury_notes = str(_read(profile, "injury_notes", "") or "").strip()
-    if injury_notes:
-        age_do, age_dont = _age_guidance(_read(profile, "age"))
-        return GoalRecommendationsResponse(
-            **base,
-            overall_status="actionable",
-            do=[_item(
-                "injury_limitations",
-                "Respect your movement limitations",
-                "Train only movements and ranges of motion you have been cleared to perform; seek qualified clinical guidance for injury-specific decisions.",
-                "Your profile includes injury or movement-limitation notes, which the evaluator cannot safely map to exercise clearance.",
-                "actionable",
-            ), *age_do],
-            dont=[_item(
-                "injury_exercise_safety",
-                "Avoid exercise-specific coaching from this evaluator",
-                "Do not use automated recommendations to override a clinician's restrictions or continue movements that worsen symptoms.",
-                "Free-text limitations are not interpreted as a medical diagnosis or exercise-clearance list.",
-                "actionable",
-            ), *age_dont],
-            plan=_build_workout_plan(profile, workouts),
-        )
+    caution_do, caution_dont = _injury_cautions(profile)
 
     if len(workouts) < 3:
         age_do, age_dont = _age_guidance(_read(profile, "age"))
         return GoalRecommendationsResponse(
             **base,
             overall_status="insufficient_data",
-            do=[_item(f"{goal}_history", "Build a usable training baseline", "Log at least three sessions, including exercises, sets, reps, loads, and RPE where possible.", "Fewer than three sessions are available in the requested lookback; no trend or volume target is inferred.", "insufficient_data", evidence={"sessions": len(workouts), "minimum_sessions": 3}), *age_do],
-            dont=[_item(f"{goal}_history_guard", "Avoid history-based progression claims", "Do not make goal-specific load or volume changes from this small sample.", "The minimum three-session baseline has not been met.", "insufficient_data", evidence={"sessions": len(workouts), "minimum_sessions": 3}), *age_dont],
+            do=[_item(f"{goal}_history", "Build a usable training baseline", "Log at least three sessions, including exercises, sets, reps, loads, and RPE where possible.", "Fewer than three sessions are available in the requested lookback; no trend or volume target is inferred.", "insufficient_data", evidence={"sessions": len(workouts), "minimum_sessions": 3}), *age_do, *caution_do],
+            dont=[_item(f"{goal}_history_guard", "Avoid history-based progression claims", "Do not make goal-specific load or volume changes from this small sample.", "The minimum three-session baseline has not been met.", "insufficient_data", evidence={"sessions": len(workouts), "minimum_sessions": 3}), *age_dont, *caution_dont],
             plan=_build_workout_plan(profile, workouts),
         )
 
@@ -916,6 +921,9 @@ def build_goal_recommendations(
                     f"{item.action} Keep the session within your {session_duration}-minute limit; "
                     "reduce lower-priority work rather than extending it."
                 )
+    # Safety cautions go after the data-driven items and never drive overall_status.
+    do_items.extend(caution_do)
+    dont_items.extend(caution_dont)
     statuses = [item.status for item in do_items + dont_items]
     overall_status = (
         "actionable"

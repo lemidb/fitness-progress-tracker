@@ -313,20 +313,40 @@ def test_age_under_18_gets_general_supervision_guidance_only():
     assert "age_max_effort_guard" in {item.rule_id for item in result.dont}
 
 
-def test_injury_notes_suppress_exercise_specific_coaching():
+def test_injury_notes_add_cautions_without_blanking_recommendations():
+    profile = {
+        "goal": "strength",
+        "available_equipment": ["barbell"],
+    }
+    baseline = build_goal_recommendations(profile, make_history(), days=56)
     result = build_goal_recommendations(
-        {
-            "goal": "strength",
-            "injury_notes": "Avoid overhead positions",
-            "available_equipment": ["barbell"],
-        },
+        {**profile, "injury_notes": "Avoid overhead positions"},
         make_history(),
         days=56,
     )
 
-    assert {item.rule_id for item in result.do} == {"injury_limitations"}
-    assert {item.rule_id for item in result.dont} == {"injury_exercise_safety"}
-    assert all(item.exercise is None for item in result.do + result.dont)
+    # Data-driven recommendations are preserved and come first.
+    baseline_do = [item.rule_id for item in baseline.do]
+    baseline_dont = [item.rule_id for item in baseline.dont]
+    assert [item.rule_id for item in result.do][: len(baseline_do)] == baseline_do
+    assert [item.rule_id for item in result.dont][: len(baseline_dont)] == baseline_dont
+    # Cautions are appended, marked as cautions, and do not change the overall status.
+    assert result.do[-1].rule_id == "injury_limitations"
+    assert result.dont[-1].rule_id == "injury_exercise_safety"
+    assert result.do[-1].status == result.dont[-1].status == "caution"
+    assert result.overall_status == baseline.overall_status
+
+
+def test_injury_cautions_do_not_mark_insufficient_history_actionable():
+    result = build_goal_recommendations(
+        {"goal": "strength", "injury_notes": "knee pain", "available_equipment": ["barbell"]},
+        make_history(days=(5,)),
+        days=56,
+    )
+
+    assert result.overall_status == "insufficient_data"
+    assert result.do[0].status == "insufficient_data"
+    assert result.do[-1].status == "caution"
 
 
 def test_insufficient_history_returns_rule_status_without_fake_trends():

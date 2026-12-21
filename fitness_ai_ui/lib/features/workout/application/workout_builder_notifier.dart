@@ -6,18 +6,38 @@ class WorkoutBuilderState {
   final List<WorkoutEntry> entries;
   final SessionMetadata metadata;
 
-  WorkoutBuilderState({
+  /// When the user started this workout (first exercise added). Null when idle.
+  final DateTime? startedAt;
+
+  /// Server id of the session once any exercise has been saved; later saves append to it.
+  final String? openSessionId;
+
+  /// Exercises already saved into [openSessionId].
+  final int savedEntryCount;
+
+  const WorkoutBuilderState({
     required this.entries,
     required this.metadata,
+    this.startedAt,
+    this.openSessionId,
+    this.savedEntryCount = 0,
   });
+
+  bool get hasOpenSession => openSessionId != null;
 
   WorkoutBuilderState copyWith({
     List<WorkoutEntry>? entries,
     SessionMetadata? metadata,
+    DateTime? startedAt,
+    String? openSessionId,
+    int? savedEntryCount,
   }) {
     return WorkoutBuilderState(
       entries: entries ?? this.entries,
       metadata: metadata ?? this.metadata,
+      startedAt: startedAt ?? this.startedAt,
+      openSessionId: openSessionId ?? this.openSessionId,
+      savedEntryCount: savedEntryCount ?? this.savedEntryCount,
     );
   }
 }
@@ -29,10 +49,7 @@ final workoutBuilderProvider = NotifierProvider<WorkoutBuilderNotifier, WorkoutB
 class WorkoutBuilderNotifier extends Notifier<WorkoutBuilderState> {
   @override
   WorkoutBuilderState build() {
-    return WorkoutBuilderState(
-      entries: [],
-      metadata: SessionMetadata(),
-    );
+    return const WorkoutBuilderState(entries: [], metadata: SessionMetadata());
   }
 
   void addExercise(Exercise exercise) {
@@ -46,7 +63,31 @@ class WorkoutBuilderNotifier extends Notifier<WorkoutBuilderState> {
         (index) => WorkoutSet(reps: exercise.defaultReps, weightKg: exercise.defaultWeightKg),
       ),
     );
-    state = state.copyWith(entries: [...state.entries, newEntry]);
+    state = state.copyWith(
+      entries: [...state.entries, newEntry],
+      startedAt: state.startedAt ?? DateTime.now(),
+    );
+  }
+
+  /// Builds the request for [entries], appending to the open session if one exists.
+  WorkoutPayload payloadFor(List<WorkoutEntry> entries) {
+    return WorkoutPayload(
+      startedAt: state.startedAt ?? DateTime.now(),
+      entries: entries,
+      sessionMetadata: state.metadata,
+      sessionId: state.openSessionId,
+    );
+  }
+
+  /// Records that [entry] was saved into [sessionId] (removed by identity, so
+  /// edits made while the request was in flight cannot remove the wrong entry).
+  void markEntrySaved(WorkoutEntry entry, String sessionId) {
+    final newEntries = state.entries.where((item) => !identical(item, entry)).toList();
+    state = state.copyWith(
+      entries: newEntries,
+      openSessionId: sessionId,
+      savedEntryCount: state.savedEntryCount + 1,
+    );
   }
 
   void removeEntry(int entryIndex) {
@@ -97,6 +138,6 @@ class WorkoutBuilderNotifier extends Notifier<WorkoutBuilderState> {
   }
 
   void clearSession() {
-    state = WorkoutBuilderState(entries: [], metadata: SessionMetadata());
+    state = const WorkoutBuilderState(entries: [], metadata: SessionMetadata());
   }
 }

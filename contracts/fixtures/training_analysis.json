@@ -1,0 +1,145 @@
+{
+  "exercise_progress": [
+    {
+      "best_estimated_1rm_kg": 107.67,
+      "estimated_1rm_change_percent": 6.3,
+      "exercise": "Bench Press",
+      "exercise_id": "barbell-bench-press",
+      "latest_date": "2026-11-20T09:00:00Z",
+      "latest_estimated_1rm_kg": 107.67,
+      "recommendation": "Estimated strength is trending upward. If target reps and technique remain consistent, consider a small load increase next time.",
+      "trend": "improving",
+      "volume_change_percent": 6.2,
+      "workout_count": 3
+    }
+  ],
+  "general_recommendations": [
+    "Use the same exercise variation and comparable range of motion when comparing strength estimates.",
+    "Progress gradually: change load, reps, or sets one at a time, and keep technique consistent."
+  ],
+  "generated_at": "2026-12-01T12:00:00Z",
+  "period_days": 365,
+  "sessions": [
+    {
+      "energy": 8,
+      "exercises": [
+        {
+          "average_rpe": 8.0,
+          "best_set_1rm_kg": 107.67,
+          "exercise": "Bench Press",
+          "exercise_id": "barbell-bench-press",
+          "exercise_type": "strength",
+          "muscle_group": "chest",
+          "sets": [
+            {
+              "estimated_1rm_kg": 107.67,
+              "reps": 8,
+              "rpe": 8.0,
+              "set_number": 1,
+              "volume_kg_reps": 680.0,
+              "weight_kg": 85.0
+            },
+            {
+              "estimated_1rm_kg": 107.67,
+              "reps": 8,
+              "rpe": 8.0,
+              "set_number": 2,
+              "volume_kg_reps": 680.0,
+              "weight_kg": 85.0
+            }
+          ],
+          "total_reps": 16,
+          "volume_kg_reps": 1360.0
+        }
+      ],
+      "mood": 7,
+      "session_id": "00000000-0000-4000-8000-000000000003",
+      "session_volume_kg_reps": 1360.0,
+      "sleep_quality": 6,
+      "started_at": "2026-11-20T09:00:00Z",
+      "total_reps": 16
+    },
+    {
+      "energy": 8,
+      "exercises": [
+        {
+          "average_rpe": 8.0,
+          "best_set_1rm_kg": 104.5,
+          "exercise": "Bench Press",
+          "exercise_id": "barbell-bench-press",
+          "exercise_type": "strength",
+          "muscle_group": "chest",
+          "sets": [
+            {
+              "estimated_1rm_kg": 104.5,
+              "reps": 8,
+              "rpe": 8.0,
+              "set_number": 1,
+              "volume_kg_reps": 660.0,
+              "weight_kg": 82.5
+            },
+            {
+              "estimated_1rm_kg": 104.5,
+              "reps": 8,
+              "rpe": 8.0,
+              "set_number": 2,
+              "volume_kg_reps": 660.0,
+              "weight_kg": 82.5
+            }
+          ],
+          "total_reps": 16,
+          "volume_kg_reps": 1320.0
+        }
+      ],
+      "mood": 7,
+      "session_id": "00000000-0000-4000-8000-000000000002",
+      "session_volume_kg_reps": 1320.0,
+      "sleep_quality": 6,
+      "started_at": "2026-11-13T09:00:00Z",
+      "total_reps": 16
+    },
+    {
+      "energy": null,
+      "exercises": [
+        {
+          "average_rpe": 8.0,
+          "best_set_1rm_kg": 101.33,
+          "exercise": "Bench Press",
+          "exercise_id": "barbell-bench-press",
+          "exercise_type": "strength",
+          "muscle_group": "chest",
+          "sets": [
+            {
+              "estimated_1rm_kg": 101.33,
+              "reps": 8,
+              "rpe": 8.0,
+              "set_number": 1,
+              "volume_kg_reps": 640.0,
+              "weight_kg": 80.0
+            },
+            {
+              "estimated_1rm_kg": 101.33,
+              "reps": 8,
+              "rpe": 8.0,
+              "set_number": 2,
+              "volume_kg_reps": 640.0,
+              "weight_kg": 80.0
+            }
+          ],
+          "total_reps": 16,
+          "volume_kg_reps": 1280.0
+        }
+      ],
+      "mood": null,
+      "session_id": "00000000-0000-4000-8000-000000000001",
+      "session_volume_kg_reps": 1280.0,
+      "sleep_quality": null,
+      "started_at": "2026-11-06T09:00:00Z",
+      "total_reps": 16
+    }
+  ],
+  "sessions_analyzed": 3,
+  "total_reps": 48,
+  "total_volume_kg_reps": 3960.0,
+  "truncated": false
+}

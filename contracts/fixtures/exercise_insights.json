@@ -1,0 +1,48 @@
+{
+  "estimated_1rm_kg": 107.7,
+  "exercise_id": "barbell-bench-press",
+  "exercise_name": "Bench Press",
+  "generated_at": "2026-12-01T12:00:00Z",
+  "historical_workouts": 3,
+  "history_status": "ok",
+  "next_session": {
+    "projected_1rm_kg": 110.2,
+    "target_reps": 5,
+    "target_sets": 3,
+    "target_weight_kg": 87.5
+  },
+  "rationale": "Based on 3 logged entries and the last 3 entries' combined volume of 3960.0 kg-reps. Strength estimates use the Epley formula; the next-session target is a conservative rule-based estimate, not a trained model prediction. Warm-up drills are general guidance for the chest group, not derived from your history.",
+  "recovery": {
+    "energy": 8,
+    "mood": 7,
+    "readiness": "moderate",
+    "recommendation": "Use your warm-up to gauge how you feel, and adjust the session if effort feels unusually high.",
+    "sleep_quality": 6
+  },
+  "warm_up": {
+    "duration_min": 10,
+    "exercises": [
+      {
+        "duration_seconds": null,
+        "name": "Band pull-aparts",
+        "reps": 10,
+        "sets": 2
+      },
+      {
+        "duration_seconds": null,
+        "name": "Shoulder circles",
+        "reps": 10,
+        "sets": 2
+      },
+      {
+        "duration_seconds": null,
+        "name": "Incline push-ups",
+        "reps": 10,
+        "sets": 2
+      }
+    ],
+    "focus_muscles": [
+      "chest"
+    ]
+  }
+}

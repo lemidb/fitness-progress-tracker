@@ -100,7 +100,7 @@ class DashboardScreen extends ConsumerWidget {
                               ),
                               profileAsync.when(
                                 data: (p) {
-                                  final goalText = (p.goal ?? 'Set Goal').toUpperCase();
+                                  final goalText = (p.goal ?? 'Set Goal').replaceAll('_', ' ').toUpperCase();
                                   return Container(
                                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                                     decoration: BoxDecoration(
@@ -161,27 +161,9 @@ class DashboardScreen extends ConsumerWidget {
                         child: Center(child: CircularProgressIndicator()),
                       ),
                     ),
-                    error: (e, st) => Card(
-                      elevation: 0,
-                      color: theme.colorScheme.surface,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
-                        side: BorderSide(color: theme.colorScheme.outlineVariant),
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Row(
-                          children: [
-                            Icon(Icons.info_outline, color: theme.colorScheme.onSurfaceVariant),
-                            const SizedBox(width: 12),
-                            const Expanded(child: Text('Log sessions to generate AI Coaching Focus.')),
-                            TextButton(
-                              onPressed: () => ref.invalidate(goalRecommendationsProvider),
-                              child: const Text('Refresh'),
-                            ),
-                          ],
-                        ),
-                      ),
+                    error: (e, st) => _SectionError(
+                      message: 'Couldn\'t load your coaching focus. ${_errorText(e)}',
+                      onRetry: () => ref.invalidate(goalRecommendationsProvider),
                     ),
                     data: (recs) {
                       if (recs.overallStatus == 'profile_incomplete') {
@@ -261,44 +243,9 @@ class DashboardScreen extends ConsumerWidget {
                     height: 140,
                     child: calendarAsync.when(
                       loading: () => const Center(child: CircularProgressIndicator()),
-                      error: (e, st) => Card(
-                        elevation: 0,
-                        color: theme.colorScheme.surface,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(20),
-                          side: BorderSide(color: theme.colorScheme.outlineVariant),
-                        ),
-                        child: Padding(
-                          padding: const EdgeInsets.all(16),
-                          child: Row(
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.all(12),
-                                decoration: BoxDecoration(
-                                  color: theme.colorScheme.surfaceContainerHighest,
-                                  shape: BoxShape.circle,
-                                ),
-                                child: Icon(Icons.event_note, color: theme.colorScheme.primary),
-                              ),
-                              const SizedBox(width: 16),
-                              Expanded(
-                                child: Column(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text('No Workouts Scheduled', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
-                                    const SizedBox(height: 4),
-                                    Text('Schedule your upcoming training sessions.', style: theme.textTheme.bodySmall),
-                                  ],
-                                ),
-                              ),
-                              FilledButton.tonal(
-                                onPressed: () => context.push('/calendar'),
-                                child: const Text('Schedule'),
-                              ),
-                            ],
-                          ),
-                        ),
+                      error: (e, st) => _SectionError(
+                        message: 'Couldn\'t load your schedule. ${_errorText(e)}',
+                        onRetry: () => ref.invalidate(calendarEventsProvider),
                       ),
                       data: (events) {
                         if (events.isEmpty) {
@@ -423,32 +370,10 @@ class DashboardScreen extends ConsumerWidget {
                         child: Center(child: CircularProgressIndicator()),
                       ),
                     ),
-                    error: (e, st) {
-                      final isImperial = profileAsync.valueOrNull?.unitSystem == 'imperial';
-                      return Row(
-                        children: [
-                          Expanded(
-                            child: _StatCard(
-                              title: 'Total Volume',
-                              value: '0',
-                              unit: isImperial ? 'lbs' : 'kg',
-                              icon: Icons.monitor_weight_outlined,
-                              color: AppTheme.secondaryAmber,
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: _StatCard(
-                              title: 'Workouts',
-                              value: '0',
-                              unit: 'sessions',
-                              icon: Icons.calendar_today_outlined,
-                              color: theme.colorScheme.primary,
-                            ),
-                          ),
-                        ],
-                      );
-                    },
+                    error: (e, st) => _SectionError(
+                      message: 'Couldn\'t load your weekly stats. ${_errorText(e)}',
+                      onRetry: () => ref.invalidate(workoutHistoryProvider),
+                    ),
                     data: (response) {
                       double totalVol = 0;
                       int workouts = 0;
@@ -509,45 +434,9 @@ class DashboardScreen extends ConsumerWidget {
                   const SizedBox(height: 8),
                   historyAsync.when(
                     loading: () => const Center(child: CircularProgressIndicator()),
-                    error: (e, st) => Card(
-                      elevation: 0,
-                      color: theme.colorScheme.surface,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(20),
-                        side: BorderSide(color: theme.colorScheme.outlineVariant),
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.all(24),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.all(16),
-                              decoration: BoxDecoration(
-                                color: theme.colorScheme.surfaceContainerHighest,
-                                shape: BoxShape.circle,
-                              ),
-                              child: Icon(Icons.history_toggle_off, size: 36, color: theme.colorScheme.primary),
-                            ),
-                            const SizedBox(height: 16),
-                            Text(
-                              'No Recent Exercises',
-                              style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
-                            ),
-                            const SizedBox(height: 6),
-                            Text(
-                              'Log your workouts and exercises to view your activity history.',
-                              textAlign: TextAlign.center,
-                              style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-                            ),
-                            const SizedBox(height: 16),
-                            FilledButton(
-                              onPressed: () => context.go('/workout'),
-                              child: const Text('Log Workout'),
-                            ),
-                          ],
-                        ),
-                      ),
+                    error: (e, st) => _SectionError(
+                      message: 'Couldn\'t load recent activity. ${_errorText(e)}',
+                      onRetry: () => ref.invalidate(workoutHistoryProvider),
                     ),
                     data: (response) {
                       if (response.records.isEmpty) {
@@ -762,6 +651,50 @@ class _StatCard extends StatelessWidget {
                 color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+
+String _errorText(Object error) => error.toString().replaceAll('Exception: ', '');
+
+/// Inline error for a dashboard section: says the load failed (never shows zeros
+/// or an empty state in its place) and offers a retry.
+class _SectionError extends StatelessWidget {
+  const _SectionError({required this.message, required this.onRetry});
+
+  final String message;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Card(
+      elevation: 0,
+      margin: EdgeInsets.zero,
+      color: theme.colorScheme.errorContainer.withValues(alpha: 0.35),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: theme.colorScheme.error.withValues(alpha: 0.4)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          children: [
+            Icon(Icons.cloud_off, color: theme.colorScheme.error),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                message,
+                style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurface),
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            TextButton(onPressed: onRetry, child: const Text('Retry')),
           ],
         ),
       ),

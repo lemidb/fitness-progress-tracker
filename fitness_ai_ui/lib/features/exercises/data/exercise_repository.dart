@@ -1,41 +1,29 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:dio/dio.dart';
-import '../../../core/models/exercise.dart';
-import '../../../core/network/dio_client.dart';
 
-import '../../../core/network/api_error_parser.dart';
+import '../../../core/models/exercise.dart';
+import '../../../core/network/fitness_api.dart';
+import '../../../core/providers.dart';
 
 final exerciseRepositoryProvider = Provider<ExerciseRepository>((ref) {
-  final dio = ref.watch(dioClientProvider);
-  return ExerciseRepository(dio);
+  return ExerciseRepository(ref.watch(fitnessApiProvider));
 });
 
 class ExerciseRepository {
-  final Dio _dio;
-  ExerciseRepository(this._dio);
+  ExerciseRepository(this._api);
+
+  final FitnessApi _api;
 
   Future<List<Exercise>> getExercises({String? search, String? muscleGroup}) async {
-    final queryParams = <String, dynamic>{};
-    if (search != null && search.isNotEmpty) queryParams['search'] = search;
-    if (muscleGroup != null && muscleGroup.isNotEmpty) queryParams['muscle_group'] = muscleGroup;
-
-    try {
-      final response = await _dio.get('/api/v1/exercises', queryParameters: queryParams);
-      if (response.data is List) {
-        return (response.data as List).map((json) => Exercise.fromJson(json)).toList();
-      }
-      return [];
-    } catch (e) {
-      throw Exception(parseApiError(e));
-    }
+    final data = await _api.getJson('/api/v1/exercises', query: {
+      if (search != null && search.isNotEmpty) 'search': search,
+      if (muscleGroup != null && muscleGroup.isNotEmpty) 'muscle_group': muscleGroup,
+    });
+    if (data is! List) return [];
+    return data.whereType<Map<String, dynamic>>().map(Exercise.fromJson).toList();
   }
 
   Future<Exercise> createExercise(Map<String, dynamic> data) async {
-    try {
-      final response = await _dio.post('/api/v1/exercises', data: data);
-      return Exercise.fromJson(response.data);
-    } catch (e) {
-      throw Exception(parseApiError(e));
-    }
+    final response = await _api.postJson('/api/v1/exercises', data);
+    return Exercise.fromJson(response as Map<String, dynamic>);
   }
 }

@@ -1,23 +1,22 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:dio/dio.dart';
+
 import '../../../core/models/workout.dart';
-import '../../../core/network/dio_client.dart';
-import '../../../core/network/api_error_parser.dart';
+import '../../../core/network/fitness_api.dart';
+import '../../../core/providers.dart';
+import 'workout_dtos.dart';
 
 final workoutRepositoryProvider = Provider<WorkoutRepository>((ref) {
-  final dio = ref.watch(dioClientProvider);
-  return WorkoutRepository(dio);
+  return WorkoutRepository(ref.watch(fitnessApiProvider));
 });
 
 class WorkoutRepository {
-  final Dio _dio;
-  WorkoutRepository(this._dio);
+  WorkoutRepository(this._api);
 
-  Future<void> logWorkout(WorkoutPayload payload) async {
-    try {
-      await _dio.post('/api/v1/workout/log', data: payload.toJson());
-    } catch (e) {
-      throw Exception(parseApiError(e));
-    }
+  final FitnessApi _api;
+
+  /// Creates a session, or appends to [WorkoutPayload.sessionId] when set.
+  Future<WorkoutLogResponse> logWorkout(WorkoutPayload payload) async {
+    final data = await _api.postJson('/api/v1/workout/log', payload.toJson());
+    return WorkoutLogResponse.fromJson(data as Map<String, dynamic>);
   }
 }

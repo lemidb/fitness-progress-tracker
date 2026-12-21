@@ -21,6 +21,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   int _currentPage = 0;
   bool _isLoading = false;
   String? _validationError;
+  String? _loadError;
 
   UserProfile? _initialProfile;
   UserProfile? _draftProfile;
@@ -61,6 +62,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     setState(() {
       _isLoading = true;
       _validationError = null;
+      _loadError = null;
     });
     try {
       final repo = ref.read(profileRepositoryProvider);
@@ -69,17 +71,11 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       _draftProfile = profile;
       _populateControllers(profile);
     } catch (e) {
-      final emptyProfile = UserProfile(
-        userId: '',
-        availableEquipment: ['dumbbells', 'barbell', 'bodyweight'],
-        preferredMuscleGroups: ['chest', 'back', 'legs'],
-        avoidMuscleGroups: [],
-        avoidExercises: [],
-        unitSystem: 'metric',
-      );
-      _initialProfile = emptyProfile;
-      _draftProfile = emptyProfile;
-      _populateControllers(emptyProfile);
+      // Never edit against invented defaults: saving only sends changed fields,
+      // so a fake baseline would silently drop or overwrite real profile data.
+      _initialProfile = null;
+      _draftProfile = null;
+      _loadError = e.toString().replaceAll('Exception: ', '');
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -372,8 +368,19 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Text('Failed to load profile details.'),
+              Icon(Icons.cloud_off, size: 48, color: theme.colorScheme.error),
               const SizedBox(height: 12),
+              Text('Couldn\'t load your profile.', style: theme.textTheme.titleMedium),
+              if (_loadError != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(32, 8, 32, 0),
+                  child: Text(
+                    _loadError!,
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                  ),
+                ),
+              const SizedBox(height: 16),
               FilledButton(onPressed: _loadProfile, child: const Text('Retry')),
             ],
           ),

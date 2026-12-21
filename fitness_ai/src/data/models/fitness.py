@@ -45,9 +45,10 @@ class WorkoutSession(Base):
     )
     started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    mood: Mapped[int] = mapped_column(Integer, nullable=False, default=8)
-    energy: Mapped[int] = mapped_column(Integer, nullable=False, default=8)
-    sleep_quality: Mapped[int] = mapped_column(Integer, nullable=False, default=8)
+    # NULL means the user did not record a check-in (see scripts/migrate_nullable_checkins.sql).
+    mood: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    energy: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    sleep_quality: Mapped[int | None] = mapped_column(Integer, nullable=True)
     bodyweight_kg: Mapped[Decimal | None] = mapped_column(Numeric(7, 2))
     notes: Mapped[str] = mapped_column(Text, nullable=False, default="")
 

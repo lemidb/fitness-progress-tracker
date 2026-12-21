@@ -45,13 +45,16 @@ class TrainingAnalysisResponse {
   }
 }
 
+/// One analyzed session (backend `AnalyzedWorkoutSession`).
 class TrainingSessionInfo {
   final String id;
   final String startedAt;
   final int exerciseCount;
   final double volumeKgReps;
   final int totalReps;
-  final Map<String, dynamic>? sessionMetadata;
+  final int? mood;
+  final int? energy;
+  final int? sleepQuality;
   final List<TrainingEntryInfo> entries;
 
   TrainingSessionInfo({
@@ -60,38 +63,62 @@ class TrainingSessionInfo {
     required this.exerciseCount,
     required this.volumeKgReps,
     required this.totalReps,
-    this.sessionMetadata,
+    this.mood,
+    this.energy,
+    this.sleepQuality,
     required this.entries,
   });
 
   factory TrainingSessionInfo.fromJson(Map<String, dynamic> json) {
+    final entries = (json['exercises'] as List<dynamic>?)
+            ?.map((e) => TrainingEntryInfo.fromJson(e as Map<String, dynamic>))
+            .toList() ??
+        <TrainingEntryInfo>[];
     return TrainingSessionInfo(
-      id: json['id'] as String? ?? '',
+      id: json['session_id'] as String? ?? '',
       startedAt: json['started_at'] as String? ?? '',
-      exerciseCount: json['exercise_count'] as int? ?? 0,
-      volumeKgReps: (json['volume_kg_reps'] as num?)?.toDouble() ?? 0.0,
-      totalReps: json['total_reps'] as int? ?? 0,
-      sessionMetadata: json['session_metadata'] as Map<String, dynamic>?,
-      entries: (json['entries'] as List<dynamic>?)
-              ?.map((e) => TrainingEntryInfo.fromJson(e as Map<String, dynamic>))
-              .toList() ??
-          [],
+      exerciseCount: entries.length,
+      volumeKgReps: (json['session_volume_kg_reps'] as num?)?.toDouble() ?? 0.0,
+      totalReps: (json['total_reps'] as num?)?.toInt() ?? 0,
+      mood: (json['mood'] as num?)?.toInt(),
+      energy: (json['energy'] as num?)?.toInt(),
+      sleepQuality: (json['sleep_quality'] as num?)?.toInt(),
+      entries: entries,
     );
   }
 }
 
+/// One exercise within a session (backend `AnalyzedExercise`).
 class TrainingEntryInfo {
+  final String? exerciseId;
   final String exercise;
+  final String muscleGroup;
+  final int totalReps;
+  final double volumeKgReps;
+  final double bestSet1rmKg;
+  final double? averageRpe;
   final List<TrainingSetInfo> sets;
 
   TrainingEntryInfo({
+    this.exerciseId,
     required this.exercise,
+    this.muscleGroup = '',
+    this.totalReps = 0,
+    this.volumeKgReps = 0,
+    this.bestSet1rmKg = 0,
+    this.averageRpe,
     required this.sets,
   });
 
   factory TrainingEntryInfo.fromJson(Map<String, dynamic> json) {
     return TrainingEntryInfo(
+      exerciseId: json['exercise_id'] as String?,
       exercise: json['exercise'] as String? ?? 'Unknown',
+      muscleGroup: json['muscle_group'] as String? ?? '',
+      totalReps: (json['total_reps'] as num?)?.toInt() ?? 0,
+      volumeKgReps: (json['volume_kg_reps'] as num?)?.toDouble() ?? 0.0,
+      bestSet1rmKg: (json['best_set_1rm_kg'] as num?)?.toDouble() ?? 0.0,
+      averageRpe: (json['average_rpe'] as num?)?.toDouble(),
       sets: (json['sets'] as List<dynamic>?)
               ?.map((e) => TrainingSetInfo.fromJson(e as Map<String, dynamic>))
               .toList() ??
@@ -153,7 +180,7 @@ class ExerciseProgressInfo {
   factory ExerciseProgressInfo.fromJson(Map<String, dynamic> json) {
     return ExerciseProgressInfo(
       exercise: json['exercise'] as String? ?? '',
-      trend: json['trend'] as String? ?? 'flat',
+      trend: json['trend'] as String? ?? 'insufficient_data',
       workoutCount: json['workout_count'] as int? ?? 0,
       latestEstimated1rmKg: (json['latest_estimated_1rm_kg'] as num?)?.toDouble() ?? 0.0,
       bestEstimated1rmKg: (json['best_estimated_1rm_kg'] as num?)?.toDouble() ?? 0.0,

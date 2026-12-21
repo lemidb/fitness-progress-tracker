@@ -22,6 +22,9 @@ from src.core.models.phase2_schemas import (
     AnalyzedWorkoutSession,
     ExerciseRecoveryInsight,
     GoalRecommendationsResponse,
+    NextSessionTarget,
+    WarmupPlan,
+    WarmupRecommendation,
     ExerciseInsightsResponse,
     ExerciseProgressSummary,
     FormAnalysisResponse,
@@ -86,12 +89,13 @@ def _training_recommendation(
 
 
 def _recovery_insight(session: WorkoutSession | None) -> ExerciseRecoveryInsight:
-    if session is None:
+    # Readiness needs a real energy and sleep check-in; never infer it from defaults.
+    if session is None or session.energy is None or session.sleep_quality is None:
         return ExerciseRecoveryInsight(
             readiness="unknown",
-            energy=None,
-            sleep_quality=None,
-            mood=None,
+            energy=session.energy if session is not None else None,
+            sleep_quality=session.sleep_quality if session is not None else None,
+            mood=session.mood if session is not None else None,
             recommendation="Log session energy and sleep quality to personalize recovery guidance.",
         )
 
@@ -323,49 +327,67 @@ async def get_exercise_insights(
     ]
     estimates = [value for value in estimates if value > 0]
     current_estimate = estimates[0] if estimates else None
-    projected_estimate = current_estimate
-    if len(estimates) >= 3:
-        chronological = list(reversed(estimates[:6]))
-        slope = (chronological[-1] - chronological[0]) / max(len(chronological) - 1, 1)
-        projected_estimate = max(0.0, current_estimate + max(-2.5, min(2.5, slope)))
-
-    target_weight = (
-        round((projected_estimate * 0.8) / 2.5) * 2.5
-        if projected_estimate is not None
-        else float(exercise_record.default_weight_kg)
-    )
-    target_volume = sum(
-        sum(float(item.weight_kg) * item.reps for item in entry.sets)
-        for entry in entries[:3]
-    )
     muscle_group = exercise_record.muscle_group.casefold()
     drills = WARMUPS.get(muscle_group, WARMUPS["full_body"])
+    warm_up = WarmupPlan(
+        duration_min=10,
+        focus_muscles=[muscle_group],
+        exercises=[WarmupRecommendation(name=name, sets=2, reps=10) for name in drills],
+    )
+    warm_up_note = f"Warm-up drills are general guidance for the {muscle_group} group, not derived from your history."
+
+    if historical_workouts == 0:
+        history_status = "no_history"
+        next_session = None
+        rationale = (
+            f"No logged history for {exercise_record.name} yet, so no load estimate or next-session target "
+            f"is given. Log a session to establish a baseline. {warm_up_note}"
+        )
+    elif current_estimate is None:
+        history_status = "no_load_history"
+        next_session = None
+        rationale = (
+            f"{historical_workouts} logged entries have no external load, so no strength estimate or "
+            f"load target is given. {warm_up_note}"
+        )
+    else:
+        history_status = "ok" if len(estimates) >= 3 else "limited_history"
+        projected_estimate = current_estimate
+        if history_status == "ok":
+            chronological = list(reversed(estimates[:6]))
+            slope = (chronological[-1] - chronological[0]) / max(len(chronological) - 1, 1)
+            projected_estimate = max(0.0, current_estimate + max(-2.5, min(2.5, slope)))
+        target_weight = round((projected_estimate * 0.8) / 2.5) * 2.5
+        target_volume = sum(
+            sum(float(item.weight_kg) * item.reps for item in entry.sets)
+            for entry in entries[:3]
+        )
+        next_session = NextSessionTarget(
+            target_weight_kg=round(target_weight, 1),
+            target_reps=5,
+            target_sets=3,
+            projected_1rm_kg=round(projected_estimate, 1) if history_status == "ok" else None,
+        )
+        rationale = (
+            f"Based on {historical_workouts} logged entries and the last {min(len(entries), 3)} entries' "
+            f"combined volume of {round(target_volume, 1)} kg-reps. Strength estimates use the Epley formula; "
+            "the next-session target is a conservative rule-based estimate, not a trained model prediction."
+        )
+        if history_status == "limited_history":
+            rationale += " Fewer than three loaded entries exist, so no trend projection is made."
+        rationale += f" {warm_up_note}"
+
     return ExerciseInsightsResponse(
         exercise_id=exercise_record.id,
         exercise_name=exercise_record.name,
         generated_at=datetime.now(timezone.utc),
+        history_status=history_status,
         historical_workouts=historical_workouts,
         estimated_1rm_kg=round(current_estimate, 1) if current_estimate is not None else None,
-        next_session={
-            "target_weight_kg": round(target_weight, 1),
-            "target_reps": 5 if current_estimate is not None else exercise_record.default_reps,
-            "target_sets": 3 if entries else exercise_record.default_sets,
-            "projected_1rm_kg": round(projected_estimate, 1) if projected_estimate is not None else None,
-        },
-        warm_up={
-            "duration_min": 10,
-            "focus_muscles": [muscle_group],
-            "exercises": [
-                {"name": name, "sets": 2, "reps": 10}
-                for name in drills
-            ],
-        },
+        next_session=next_session,
+        warm_up=warm_up,
         recovery=_recovery_insight(entries[0].session if entries else None),
-        rationale=(
-            f"Based on {historical_workouts} logged workout entries and the last three entries' "
-            f"combined volume of {round(target_volume, 1)} kg-reps. Strength estimates use the Epley formula; "
-            "the next-session target is a conservative rule-based estimate, not a trained model prediction."
-        ),
+        rationale=rationale,
     )
 
 

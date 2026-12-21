@@ -4,6 +4,7 @@ import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi.responses import Response
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -103,7 +104,7 @@ async def get_exercise(
     return _serialize(exercise)
 
 
-@router.delete("/{exercise_id}")
+@router.delete("/{exercise_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_exercise(
     exercise_id: str,
     current_user: Annotated[str, Depends(get_current_user)],
@@ -122,4 +123,4 @@ async def delete_exercise(
         raise HTTPException(status_code=404, detail="Custom exercise not found")
     await db.delete(exercise)
     await db.commit()
-    return {"status": "deleted"}
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

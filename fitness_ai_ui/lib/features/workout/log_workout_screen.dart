@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/models/workout.dart';
 import '../exercises/presentation/exercise_picker_sheet.dart';
 import '../ai_labs/application/training_analysis_provider.dart';
+import '../history/application/history_provider.dart';
+import '../recommendations/application/recommendations_provider.dart';
 import 'application/workout_builder_notifier.dart';
 import 'data/workout_repository.dart';
 import '../../theme/app_theme.dart';
@@ -25,39 +27,38 @@ class LogWorkoutScreen extends ConsumerWidget {
           if (entries.isNotEmpty)
             TextButton.icon(
               icon: const Icon(Icons.check),
-              label: const Text('Save Session', style: TextStyle(fontWeight: FontWeight.bold)),
-              onPressed: () async {
-                try {
-                  final payload = WorkoutPayload(
-                    startedAt: DateTime.now().toIso8601String(),
-                    entries: entries,
-                    sessionMetadata: metadata,
-                  );
-                  await ref.read(workoutRepositoryProvider).logWorkout(payload);
-                  ref.read(workoutBuilderProvider.notifier).clearSession();
-                  // Invalidate training analysis to refresh after workout
-                  ref.invalidate(trainingAnalysisProvider);
-                  if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Session Saved Successfully!'), backgroundColor: AppTheme.successEmerald),
-                    );
-                  }
-                } catch (e) {
-                   if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('Error: $e'), backgroundColor: AppTheme.errorRose),
-                    );
-                  }
-                }
+              label: Text(
+                builderState.hasOpenSession ? 'Finish & Save' : 'Save Session',
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+              onPressed: () => _saveEntries(context, ref, builderState.entries),
+            )
+          else if (builderState.hasOpenSession)
+            TextButton.icon(
+              icon: const Icon(Icons.check),
+              label: const Text('Finish', style: TextStyle(fontWeight: FontWeight.bold)),
+              onPressed: () {
+                ref.read(workoutBuilderProvider.notifier).clearSession();
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Session complete.'), backgroundColor: AppTheme.successEmerald),
+                );
               },
             ),
         ],
       ),
       body: entries.isEmpty
-          ? _buildEmptyState(context, theme)
+          ? (builderState.hasOpenSession
+              ? Column(
+                  children: [
+                    _buildOpenSessionBanner(theme, builderState.savedEntryCount),
+                    Expanded(child: _buildEmptyState(context, theme)),
+                  ],
+                )
+              : _buildEmptyState(context, theme))
           : ListView(
               padding: const EdgeInsets.only(bottom: 100),
               children: [
+                if (builderState.hasOpenSession) _buildOpenSessionBanner(theme, builderState.savedEntryCount),
                 ...entries.asMap().entries.map((e) => _buildEntryCard(context, ref, theme, e.key, e.value)),
                 const SizedBox(height: 16),
                 Padding(
@@ -112,30 +113,7 @@ class LogWorkoutScreen extends ConsumerWidget {
                 TextButton.icon(
                   icon: const Icon(Icons.save, size: 18),
                   label: const Text('Save'),
-                  onPressed: () async {
-                    try {
-                      final payload = WorkoutPayload(
-                        startedAt: DateTime.now().toIso8601String(),
-                        entries: [entry],
-                        sessionMetadata: ref.read(workoutBuilderProvider).metadata,
-                      );
-                      await ref.read(workoutRepositoryProvider).logWorkout(payload);
-                      ref.read(workoutBuilderProvider.notifier).removeEntry(entryIndex);
-                      // Invalidate training analysis to refresh after workout
-                      ref.invalidate(trainingAnalysisProvider);
-                      if (context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('Exercise Saved Successfully!'), backgroundColor: AppTheme.successEmerald),
-                        );
-                      }
-                    } catch (e) {
-                      if (context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text('Error: $e'), backgroundColor: AppTheme.errorRose),
-                        );
-                      }
-                    }
-                  },
+                  onPressed: () => _saveEntries(context, ref, [entry], single: true),
                 ),
                 IconButton(
                   icon: const Icon(Icons.close, color: AppTheme.errorRose),
@@ -307,15 +285,74 @@ class LogWorkoutScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildVitalsSlider(BuildContext context, WidgetRef ref, String title, IconData icon, int value, Function(int) onChanged) {
+  /// Saves [entries]. With [single], the entry is added to the open session (created
+  /// on first save) and the builder stays open; otherwise the whole session is finished.
+  Future<void> _saveEntries(
+    BuildContext context,
+    WidgetRef ref,
+    List<WorkoutEntry> entries, {
+    bool single = false,
+  }) async {
+    final notifier = ref.read(workoutBuilderProvider.notifier);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final response = await ref.read(workoutRepositoryProvider).logWorkout(notifier.payloadFor(entries));
+      if (single) {
+        notifier.markEntrySaved(entries.single, response.sessionId);
+      } else {
+        notifier.clearSession();
+      }
+      refreshAfterWorkoutSaved(ref);
+
+      final prs = response.insights.where((insight) => insight.isPr).map((insight) => insight.exercise).toList();
+      final base = single ? 'Exercise added to this session.' : 'Session saved.';
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(prs.isEmpty ? base : '$base New PR: ${prs.join(', ')}'),
+          backgroundColor: AppTheme.successEmerald,
+        ),
+      );
+    } catch (e) {
+      messenger.showSnackBar(
+        SnackBar(content: Text('Could not save: $e'), backgroundColor: AppTheme.errorRose),
+      );
+    }
+  }
+
+  Widget _buildOpenSessionBanner(ThemeData theme, int savedCount) {
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.primaryContainer.withValues(alpha: 0.5),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.timer_outlined, color: theme.colorScheme.primary),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              'Session in progress: $savedCount ${savedCount == 1 ? 'exercise' : 'exercises'} saved. '
+              'New exercises are added to this session.',
+              style: theme.textTheme.bodySmall,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildVitalsSlider(BuildContext context, WidgetRef ref, String title, IconData icon, int? value, Function(int) onChanged) {
     final theme = Theme.of(context);
+    final recorded = value != null;
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: theme.colorScheme.surface,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: theme.colorScheme.outlineVariant.withOpacity(0.5)),
+        border: Border.all(color: theme.colorScheme.outlineVariant.withValues(alpha: 0.5)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -326,21 +363,34 @@ class LogWorkoutScreen extends ConsumerWidget {
               const SizedBox(width: 8),
               Text(title, style: theme.textTheme.titleSmall),
               const Spacer(),
-              Text('$value / 10', style: theme.textTheme.labelLarge?.copyWith(fontWeight: FontWeight.bold, color: theme.colorScheme.primary)),
+              Text(
+                recorded ? '$value / 10' : 'Not recorded',
+                style: theme.textTheme.labelLarge?.copyWith(
+                  fontWeight: FontWeight.bold,
+                  color: recorded ? theme.colorScheme.primary : theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
             ],
           ),
           Slider(
-            value: value.toDouble(),
+            value: (value ?? 5).toDouble(),
             min: 1,
             max: 10,
             divisions: 9,
-            activeColor: theme.colorScheme.primary,
+            activeColor: recorded ? theme.colorScheme.primary : theme.colorScheme.outline,
             onChanged: (val) => onChanged(val.toInt()),
           ),
         ],
       ),
     );
   }
+}
+
+/// Refreshes every screen that shows workout-derived data after a save.
+void refreshAfterWorkoutSaved(WidgetRef ref) {
+  ref.invalidate(trainingAnalysisProvider);
+  ref.invalidate(workoutHistoryProvider);
+  ref.invalidate(goalRecommendationsProvider);
 }
 
 class _NumberInputField extends StatefulWidget {

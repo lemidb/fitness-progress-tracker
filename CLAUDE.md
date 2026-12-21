@@ -21,12 +21,14 @@ Mobile (run from `fitness_ai_ui/`):
 - `flutter pub get` · `flutter analyze` · `flutter test` · `flutter run`
 - needs `fitness_ai_ui/.env` (bundled as an asset; copy from `.env.example`). `--dart-define` overrides it.
 
+Contract lock (`contracts/`): `fitness_ai/tests/test_contracts.py` snapshots `contracts/openapi.json` and generates `contracts/fixtures/*.json` from real route code; `fitness_ai_ui/test/contracts/` parses the same fixtures. After an intentional API change: `UPDATE_CONTRACTS=1` + that pytest file, then `flutter test`, and commit both.
+
 ## Backend map (`fitness_ai/src/`)
 - `main.py`: app, CORS, routers mounted under `/api/v1`
 - `api/middleware/auth.py`: Supabase bearer token → `/auth/v1/user`; `get_current_user` returns user UUID
 - `api/v1/routes/`
   - `auth.py`: `GET /auth/me`, `GET|PATCH /auth/profile` (training profile + username → Supabase metadata), `DELETE /auth/account` (service-role delete + legacy table cleanup)
-  - `workout.py`: `POST /workout/log`, `GET /workout/history`, `GET /workout/export?format=json|csv`, `DELETE /workout/sessions/{id}`, `DELETE /workout/entries/{id}`, `GET /workout/progress/{exercise}`
+  - `workout.py`: `POST /workout/log` (optional `session_id` appends to an open session), `GET /workout/history`, `GET /workout/export?format=json|csv`, `DELETE /workout/sessions/{id}`, `DELETE /workout/entries/{id}`, `GET /workout/progress/{exercise}`
   - `exercises.py`: `GET|POST /exercises`, `GET|DELETE /exercises/{id}`
   - `calendar.py`: `GET|POST /calendar/events` (Supabase table, no Google sync)
   - `ai.py`: `GET /ai/training-analysis`, `GET /ai/goal-recommendations`, `GET /ai/insights`, `POST /ai/analyze-form` (Gemini; upload or YouTube URL; `GEMINI_MOCK_MODE` for non-prod)
@@ -40,7 +42,7 @@ Mobile (run from `fitness_ai_ui/`):
 - `main.dart` (dotenv + Supabase init) → `app/app.dart` (MaterialApp.router, light/dark/system via `themeModeProvider`)
 - `app/router.dart`: auth redirect; shell tabs `/` dashboard, `/workout`, `/history`, `/progress` (→ AiLabsScreen), `/profile`; plus `/signin`, `/signup`, `/calendar`, `/onboarding`, `/recommendations`
 - `core/providers.dart`: config, auth repo/session, `fitnessApiProvider`, weight unit, theme mode (SharedPreferences)
-- `core/network/fitness_api.dart`: all backend calls · `core/auth/`: Supabase auth repo + dio interceptor
+- `core/network/fitness_api.dart`: the only HTTP client (token refresh, `mapDioError` → `AppException` with `statusCode`); repositories use its typed methods or `getJson`/`postJson` · `core/network/api_error_parser.dart`: FastAPI error-body parsing
 - `theme/app_theme.dart`: color tokens + `lightTheme`/`darkTheme` (already wired)
 - `features/<name>/{application,data,presentation}`: auth, onboarding, dashboard, workout, history (+ export sheet), progress, ai_labs, recommendations, calendar, exercises, profile (settings, theme toggle, delete account)
 - tests: `test/features/{ai_labs,profile}/`

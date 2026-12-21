@@ -1,10 +1,11 @@
 import 'package:dio/dio.dart';
 
 import '../errors/app_exception.dart';
+import 'api_error_parser.dart';
 
 AppException mapDioError(DioException error) {
   final status = error.response?.statusCode;
-  final serverMessage = _serverMessage(error.response?.data);
+  final serverMessage = extractServerMessage(error.response?.data);
 
   switch (status) {
     case 401:
@@ -33,17 +34,4 @@ AppException mapDioError(DioException error) {
     statusCode: status,
     retryable: status != null && status >= 500,
   );
-}
-
-String? _serverMessage(dynamic data) {
-  if (data is Map) {
-    final detail = data['detail'];
-    if (detail is String && detail.isNotEmpty) return detail;
-    if (detail is List && detail.isNotEmpty) {
-      return detail.map((e) => e.toString()).join('\n');
-    }
-    final message = data['message'];
-    if (message is String && message.isNotEmpty) return message;
-  }
-  return null;
 }

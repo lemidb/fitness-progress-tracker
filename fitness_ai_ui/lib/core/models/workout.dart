@@ -104,26 +104,28 @@ class WorkoutEntry {
   }
 }
 
+/// Optional pre-workout check-in. A null value means "not recorded" and is
+/// omitted from the request, so the server never stores a fabricated score.
 class SessionMetadata {
-  final int mood;
-  final int energy;
-  final int sleepQuality;
+  final int? mood;
+  final int? energy;
+  final int? sleepQuality;
   final double? bodyweightKg;
   final String? notes;
 
-  SessionMetadata({
-    this.mood = 8,
-    this.energy = 8,
-    this.sleepQuality = 8,
+  const SessionMetadata({
+    this.mood,
+    this.energy,
+    this.sleepQuality,
     this.bodyweightKg,
     this.notes,
   });
 
   factory SessionMetadata.fromJson(Map<String, dynamic> json) {
     return SessionMetadata(
-      mood: (json['mood'] as num?)?.toInt() ?? 8,
-      energy: (json['energy'] as num?)?.toInt() ?? 8,
-      sleepQuality: (json['sleep_quality'] as num?)?.toInt() ?? 8,
+      mood: (json['mood'] as num?)?.toInt(),
+      energy: (json['energy'] as num?)?.toInt(),
+      sleepQuality: (json['sleep_quality'] as num?)?.toInt(),
       bodyweightKg: (json['bodyweight_kg'] as num?)?.toDouble(),
       notes: json['notes'] as String?,
     );
@@ -131,9 +133,9 @@ class SessionMetadata {
 
   Map<String, dynamic> toJson() {
     return {
-      'mood': mood,
-      'energy': energy,
-      'sleep_quality': sleepQuality,
+      if (mood != null) 'mood': mood,
+      if (energy != null) 'energy': energy,
+      if (sleepQuality != null) 'sleep_quality': sleepQuality,
       if (bodyweightKg != null) 'bodyweight_kg': bodyweightKg,
       if (notes != null) 'notes': notes,
     };
@@ -157,21 +159,27 @@ class SessionMetadata {
 }
 
 class WorkoutPayload {
-  final String startedAt;
+  /// When the session actually started (sent as UTC).
+  final DateTime startedAt;
   final List<WorkoutEntry> entries;
   final SessionMetadata sessionMetadata;
+
+  /// Set to append [entries] to an already-saved session instead of creating one.
+  final String? sessionId;
 
   WorkoutPayload({
     required this.startedAt,
     required this.entries,
     required this.sessionMetadata,
+    this.sessionId,
   });
 
   Map<String, dynamic> toJson() {
     return {
-      'started_at': startedAt,
+      'started_at': startedAt.toUtc().toIso8601String(),
       'entries': entries.map((e) => e.toJson()).toList(),
       'session_metadata': sessionMetadata.toJson(),
+      if (sessionId != null) 'session_id': sessionId,
     };
   }
 }

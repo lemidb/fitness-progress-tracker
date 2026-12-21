@@ -26,6 +26,8 @@ Then run [`scripts/migrate_supabase_calendar.sql`](scripts/migrate_supabase_cale
 
 Run [`scripts/migrate_user_training_profiles.sql`](scripts/migrate_user_training_profiles.sql) to create the UUID-owned profile-preferences table and owner policy used by training recommendations.
 
+Run [`scripts/migrate_nullable_checkins.sql`](scripts/migrate_nullable_checkins.sql) once **before deploying** the API version that stores unrecorded check-ins as `NULL`; until it is applied, workout logging without a full mood/energy/sleep check-in fails with `503`. Its optional, commented-out backfill clears historical `8/8/8` rows that were likely server defaults.
+
 Manually run [`scripts/migrate_account_deletion.sql`](scripts/migrate_account_deletion.sql) in the Supabase SQL Editor for your project to audit references to `auth.users` and make every application-owned public foreign key that references it cascade on account deletion; adding the file to this repository does not apply it to Supabase. Configure `SUPABASE_SERVICE_ROLE_KEY` on the server only; it is used exclusively by the authenticated account-deletion endpoint. `DELETE /api/v1/auth/account` removes the signed-in user's Auth identity and data. A mobile client may first offer `GET /api/v1/workout/export`; exporting is optional and independent of deletion.
 
 Phase 2 server configuration may include `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET` (if required by the OAuth client), `GOOGLE_CALENDAR_ID` (defaults to `primary`), `GEMINI_API_KEY`, `GEMINI_MODEL` (defaults to `gemini-2.5-flash`), and `GEMINI_FALLBACK_MODEL` (defaults to `gemini-3.5-flash-lite`). Form analysis requests use low thinking overhead and try the fallback model when the primary is rate limited or at capacity. Never put these values in Flutter. To enable live form analysis, create a Gemini API key in [Google AI Studio](https://aistudio.google.com/apikey), enable the Gemini API for the associated Google project, set `GEMINI_API_KEY` in the backend `.env`, and restart FastAPI. Check both models are available to that key/project if Google returns a model-not-found or permission error. For quota-independent endpoint testing, set `GEMINI_MOCK_MODE=true` in a non-production environment; responses are explicitly labeled as mock and this option is rejected in production. Calendar sync requires Google Calendar read access; live form analysis returns `503` until the Gemini key is configured.
@@ -92,19 +94,20 @@ Authorization: Bearer <supabase-access-token>
 - `GET /api/v1/exercises?search=bench&muscle_group=chest`: authenticated exercise catalog search.
 - `GET /api/v1/exercises/{exercise_id}`: retrieve a catalog exercise.
 - `POST /api/v1/exercises`: create a private exercise visible only to its owner.
-- `DELETE /api/v1/exercises/{exercise_id}`: delete an owned custom exercise; shared master rows are immutable.
-- `POST /api/v1/workout/log`: log one exercise or an entire session in one transaction.
+- `DELETE /api/v1/exercises/{exercise_id}`: delete an owned custom exercise (`204 No Content`); shared master rows are immutable.
+- `POST /api/v1/workout/log`: log one exercise or an entire session in one transaction. Pass `session_id` to append entries to an owned session (404 if not found). A first-ever entry for an exercise is reported with `is_pr: false` and `prev_max_kg: null`.
 - `GET /api/v1/workout/history?days=90&exercise=Bench&limit=50&offset=0`: user-scoped sessions, with per-set data nested under exercise entries for collapsible history.
-- `DELETE /api/v1/workout/sessions/{session_id}`: delete an owned session and its entries/sets.
+- `DELETE /api/v1/workout/sessions/{session_id}`: delete an owned session and its entries/sets (`204 No Content`).
+- `DELETE /api/v1/workout/entries/{entry_id}`: delete one owned entry and its sets; deleting a session's last entry deletes the session (`204 No Content`).
+- `GET /api/v1/workout/export?format=json|csv`: export all owned sessions, entries, and sets.
 - `GET /api/v1/workout/progress/{exercise}?days=365`: per-set-derived weight, volume, 1RM trends, and PRs.
 - `GET /api/v1/calendar/events?days_ahead=7`: list owned events for 7, 14, or 30 days; optional `start_at` and `end_at` allow an explicit range.
 - `POST /api/v1/calendar/events`: create a manual event using `title`, `start`, `end`, optional `description`/`location`, `type`, `estimated_duration_min`, and `estimated_volume`.
-- `POST /api/v1/calendar/sync`: deferred Google Calendar integration; currently returns `410 Gone`.
-- `GET /api/v1/auth/connections`: deferred Google Calendar connection status; currently returns `410 Gone`.
-- `GET /api/v1/ai/insights?exercise={exercise_id}`: derive warm-ups and conservative 1RM/next-session estimates from the caller's logged sets.
+- Google Calendar sync and connection-status routes are deferred and not mounted (they return `404`).
+- `GET /api/v1/ai/insights?exercise={exercise_id}`: conservative 1RM/next-session estimates from the caller's logged sets. `history_status` is `no_history`, `no_load_history`, `limited_history`, or `ok`; `next_session` is `null` unless loaded history exists, and the trend projection needs three loaded entries. Warm-ups are general muscle-group guidance. Recovery readiness is `unknown` unless the latest session recorded energy and sleep.
 - `POST /api/v1/ai/analyze-form`: multipart form with `exercise` and exactly one of `video` (video file, up to 100 MB) or `video_url` (public YouTube URL). Private/unlisted videos are not readable by Gemini; upload a local video exported from the phone instead. Uploaded files are deleted from Gemini after analysis and are not stored by FastAPI. Returned coaching feedback is model-generated and is not medical advice.
 - `GET /api/v1/ai/training-analysis?days=365&limit=200`: user-scoped longitudinal analysis including every logged set's reps, load, RPE, volume, and estimated 1RM, plus session summaries, exercise trends, and general progression/recovery guidance. Results are bounded to at most 500 sessions per request; `truncated=true` signals that the requested window exceeded the session limit.
-- `GET /api/v1/ai/goal-recommendations?days=56`: user-scoped `do` and `dont` actions based on the saved profile and actual logged sessions, entries, sets, RPE, and session recovery metrics. The additive `profile_context` returns the inputs used and a raw BMI calculation when height and bodyweight exist; BMI is not classified or presented as a diagnosis. Each item reports its rule, evidence/reasoning, and actionable/clear/insufficient-data status. Unknown equipment fails closed for exercise-specific advice; injury notes suppress exercise-specific coaching.
+- `GET /api/v1/ai/goal-recommendations?days=56`: user-scoped `do` and `dont` actions based on the saved profile and actual logged sessions, entries, sets, RPE, and session recovery metrics. The additive `profile_context` returns the inputs used and a raw BMI calculation when height and bodyweight exist; BMI is not classified or presented as a diagnosis. Each item reports its rule, evidence/reasoning, and actionable/clear/insufficient-data status. Unknown equipment fails closed for exercise-specific advice. Injury notes add `caution` items after the data-driven ones (they never change `overall_status`) and exclude keyword-matching movements from the plan.
 
 Example log request. Parent exercise entries store only total sets and total reps; weights exist only on individual sets:
 
@@ -124,13 +127,14 @@ Example log request. Parent exercise entries store only total sets and total rep
     }
   ],
   "session_metadata": {
-    "mood": 8,
     "energy": 7,
     "sleep_quality": 8,
     "notes": "Morning session"
   }
 }
 ```
+
+Check-in fields (`mood`, `energy`, `sleep_quality`) are optional; omitted values are stored as `NULL` ("not recorded"), never as a default score.
 
 The user ID comes from the bearer token and is intentionally absent from the request body. The database applies transactional parent/child constraints and user ownership constraints.
 
@@ -139,3 +143,14 @@ The user ID comes from the bearer token and is intentionally absent from the req
 ```powershell
 .myenv312\Scripts\python.exe -m pytest tests -q
 ```
+
+## API Contract Lock
+
+`tests/test_contracts.py` snapshots the OpenAPI schema to `../contracts/openapi.json` and generates real response fixtures in `../contracts/fixtures/`. The Flutter app's `test/contracts/contract_fixtures_test.dart` parses the same fixtures into its DTOs. After an intentional API change:
+
+```powershell
+$env:UPDATE_CONTRACTS = "1"; myenv312\Scripts\python.exe -m pytest tests/test_contracts.py; Remove-Item Env:UPDATE_CONTRACTS
+cd ..\fitness_ai_ui; flutter test
+```
+
+Commit the regenerated `contracts/` files together with the matching Flutter DTO changes.

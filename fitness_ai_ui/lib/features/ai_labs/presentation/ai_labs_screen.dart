@@ -9,6 +9,7 @@ import '../../../core/formatting/icon_utils.dart';
 import '../../../core/models/exercise.dart';
 import '../../../theme/app_theme.dart';
 import '../../exercises/presentation/exercise_picker_sheet.dart';
+import '../application/form_analysis_errors.dart';
 import '../data/ai_labs_repository.dart';
 import 'training_analysis_view.dart';
 
@@ -142,20 +143,7 @@ class _AiLabsScreenState extends ConsumerState<AiLabsScreen> with SingleTickerPr
         }
       });
     } catch (e) {
-      final errorStr = e.toString();
-      setState(() {
-        if (errorStr.contains('413')) {
-          _errorFeedback = 'Selected video exceeds the 100 MB upload limit. Please compress or crop video.';
-        } else if (errorStr.contains('415')) {
-          _errorFeedback = 'Unsupported video format. Please upload MP4, MOV, or AVI video format.';
-        } else if (errorStr.contains('422')) {
-          _errorFeedback = 'Invalid or private video URL. For unlisted videos, please use local file upload.';
-        } else if (errorStr.contains('503')) {
-          _errorFeedback = 'Computer Vision Form Analysis API key is not configured on the backend server.';
-        } else {
-          _errorFeedback = 'Form analysis failed. Please try again or check network connectivity.';
-        }
-      });
+      setState(() => _errorFeedback = describeFormAnalysisError(e));
     } finally {
       if (mounted) {
         setState(() {
@@ -176,7 +164,7 @@ class _AiLabsScreenState extends ConsumerState<AiLabsScreen> with SingleTickerPr
         bottom: TabBar(
           controller: _tabController,
           tabs: const [
-            Tab(text: 'Form Kinematics'),
+            Tab(text: 'Form Check'),
             Tab(text: 'Training Analytics'),
           ],
         ),
@@ -219,7 +207,7 @@ class _AiLabsScreenState extends ConsumerState<AiLabsScreen> with SingleTickerPr
                       Icon(Icons.psychology, size: 28, color: AppTheme.primaryGold),
                       const SizedBox(width: 8),
                       Text(
-                        'Computer Vision Kinematics',
+                        'AI Form Check',
                         style: theme.textTheme.titleMedium?.copyWith(
                           color: Colors.white,
                           fontWeight: FontWeight.bold,
@@ -229,7 +217,7 @@ class _AiLabsScreenState extends ConsumerState<AiLabsScreen> with SingleTickerPr
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    'Upload a movement clip or URL for instant AI biomechanical feedback.',
+                    'Upload a clip or a public YouTube link to get AI feedback on your form.',
                     textAlign: TextAlign.center,
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: Colors.white.withValues(alpha: 0.85),
@@ -340,7 +328,7 @@ class _AiLabsScreenState extends ConsumerState<AiLabsScreen> with SingleTickerPr
             Padding(
               padding: const EdgeInsets.only(top: 8.0, left: 4.0),
               child: Text(
-                'Note: YouTube video must be public or unlisted with embedding allowed.',
+                'The YouTube video must be public. For private or unlisted videos, upload the file instead.',
                 style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
               ),
             ),
@@ -398,7 +386,7 @@ class _AiLabsScreenState extends ConsumerState<AiLabsScreen> with SingleTickerPr
                     ),
                   )
                 : const Icon(Icons.analytics),
-            label: Text(_isLoading ? 'Analyzing Kinematics...' : 'Analyze Form'),
+            label: Text(_isLoading ? 'Analyzing video...' : 'Analyze Form'),
           ),
           const SizedBox(height: 24),
 
@@ -484,8 +472,8 @@ class _AiLabsScreenState extends ConsumerState<AiLabsScreen> with SingleTickerPr
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Kinematic Form Score', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
-                      Text('Evaluated across joint angles & execution', style: theme.textTheme.bodySmall),
+                      Text('Form Score', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
+                      Text('AI rating of this clip, not a joint-angle measurement', style: theme.textTheme.bodySmall),
                     ],
                   ),
                   Container(
@@ -537,7 +525,7 @@ class _AiLabsScreenState extends ConsumerState<AiLabsScreen> with SingleTickerPr
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Text(
-                  romRaw.toString(),
+                  romRaw is num ? '${romRaw.toStringAsFixed(0)}% of full range (estimated)' : romRaw.toString(),
                   style: theme.textTheme.bodyMedium,
                 ),
               ),
@@ -548,7 +536,7 @@ class _AiLabsScreenState extends ConsumerState<AiLabsScreen> with SingleTickerPr
               children: [
                 Icon(Icons.tips_and_updates, size: 20, color: AppTheme.secondaryAmber),
                 const SizedBox(width: 8),
-                Text('Coaching Feedback & Corrections', style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold)),
+                Text('Coaching Feedback', style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold)),
               ],
             ),
             const SizedBox(height: 12),
@@ -573,7 +561,7 @@ class _AiLabsScreenState extends ConsumerState<AiLabsScreen> with SingleTickerPr
               )
             else
               Text(
-                'Good lift kinematics observed. Maintain core bracing and control posture.',
+                'The analysis returned no specific coaching notes for this clip.',
                 style: theme.textTheme.bodyMedium,
               ),
           ],
@@ -606,7 +594,7 @@ class _AiExercisePickerState extends ConsumerState<_AiExercisePicker> {
       children: [
         Padding(
           padding: const EdgeInsets.all(16),
-          child: Text('Select Exercise for Kinematics', style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
+          child: Text('Select Exercise to Analyze', style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
         ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),

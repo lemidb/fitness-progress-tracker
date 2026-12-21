@@ -209,7 +209,15 @@ class FitnessApi {
         formData.files.add(MapEntry('video', await MultipartFile.fromFile(filePath)));
       }
       
-      final response = await _dio.post<dynamic>('/api/v1/ai/analyze-form', data: formData);
+      // Upload + provider processing can take minutes; keep the default 60 s for everything else.
+      final response = await _dio.post<dynamic>(
+        '/api/v1/ai/analyze-form',
+        data: formData,
+        options: Options(
+          sendTimeout: const Duration(minutes: 3),
+          receiveTimeout: const Duration(minutes: 4),
+        ),
+      );
       return response.data;
     } on DioException catch (error) {
       throw mapDioError(error);
@@ -232,6 +240,12 @@ class FitnessApi {
       throw mapDioError(error);
     }
   }
+
+  /// Raw JSON access for repositories that parse into their own models.
+  /// Uses the same authenticated client (token refresh + AppException mapping).
+  Future<dynamic> getJson(String path, {Map<String, dynamic>? query}) => _get(path, query: query);
+
+  Future<dynamic> postJson(String path, Object body) => _post(path, body);
 
   Future<dynamic> _get(String path, {Map<String, dynamic>? query}) async {
     try {

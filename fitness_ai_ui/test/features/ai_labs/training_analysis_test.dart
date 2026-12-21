@@ -13,14 +13,23 @@ void main() {
         "total_reps": 500,
         "sessions": [
           {
-            "id": "s1",
+            "session_id": "s1",
             "started_at": "2023-10-26T10:00:00Z",
-            "exercise_count": 2,
-            "volume_kg_reps": 1000.0,
-            "total_reps": 20,
-            "entries": [
+            "mood": null,
+            "energy": 7,
+            "sleep_quality": 8,
+            "session_volume_kg_reps": 1000.0,
+            "total_reps": 10,
+            "exercises": [
               {
+                "exercise_id": "barbell-bench-press",
                 "exercise": "Bench Press",
+                "exercise_type": "strength",
+                "muscle_group": "chest",
+                "total_reps": 10,
+                "volume_kg_reps": 1000.0,
+                "best_set_1rm_kg": 133.0,
+                "average_rpe": 8.0,
                 "sets": [
                   {
                     "set_number": 1,
@@ -38,7 +47,7 @@ void main() {
         "exercise_progress": [
           {
             "exercise": "Bench Press",
-            "trend": "up",
+            "trend": "improving",
             "workout_count": 5,
             "latest_estimated_1rm_kg": 133.0,
             "best_estimated_1rm_kg": 135.0,
@@ -61,10 +70,18 @@ void main() {
       expect(response.totalReps, 500);
       
       expect(response.sessions.length, 1);
-      expect(response.sessions.first.entries.first.sets.first.weightKg, 100.0);
+      final session = response.sessions.first;
+      expect(session.id, 's1');
+      expect(session.exerciseCount, 1);
+      expect(session.volumeKgReps, 1000.0);
+      expect(session.mood, isNull);
+      expect(session.energy, 7);
+      expect(session.entries.first.exercise, 'Bench Press');
+      expect(session.entries.first.bestSet1rmKg, 133.0);
+      expect(session.entries.first.sets.first.weightKg, 100.0);
       
       expect(response.exerciseProgress.length, 1);
-      expect(response.exerciseProgress.first.trend, 'up');
+      expect(response.exerciseProgress.first.trend, 'improving');
       expect(response.exerciseProgress.first.estimated1rmChangePercent, 5.5);
       
       expect(response.generalRecommendations.first, "Rest more");
@@ -82,7 +99,7 @@ void main() {
         "exercise_progress": [
           {
             "exercise": "Squat",
-            "trend": "flat",
+            "trend": "insufficient_data",
             "workout_count": 1,
             "latest_estimated_1rm_kg": 100.0,
             "best_estimated_1rm_kg": 100.0,

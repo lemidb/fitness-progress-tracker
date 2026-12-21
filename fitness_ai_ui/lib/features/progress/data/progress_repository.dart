@@ -1,24 +1,21 @@
-import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../../core/models/progress.dart';
-import '../../../core/network/api_error_parser.dart';
-import '../../../core/network/dio_client.dart';
+import '../../../core/network/fitness_api.dart';
+import '../../../core/providers.dart';
 
 final progressRepositoryProvider = Provider<ProgressRepository>((ref) {
-  final dio = ref.watch(dioClientProvider);
-  return ProgressRepository(dio);
+  return ProgressRepository(ref.watch(fitnessApiProvider));
 });
 
 class ProgressRepository {
-  final Dio _dio;
-  ProgressRepository(this._dio);
+  ProgressRepository(this._api);
+
+  final FitnessApi _api;
 
   Future<ProgressData> getProgress(String exercise, int days) async {
-    try {
-      final response = await _dio.get('/api/v1/workout/progress/$exercise', queryParameters: {'days': days});
-      return ProgressData.fromJson(response.data);
-    } catch (e) {
-      throw Exception(parseApiError(e));
-    }
+    final encoded = Uri.encodeComponent(exercise);
+    final data = await _api.getJson('/api/v1/workout/progress/$encoded', query: {'days': days});
+    return ProgressData.fromJson(data as Map<String, dynamic>);
   }
 }

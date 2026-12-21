@@ -191,14 +191,35 @@ class ExerciseRecoveryInsight(BaseModel):
     recommendation: str
 
 
+class NextSessionTarget(BaseModel):
+    target_weight_kg: float
+    target_reps: int
+    target_sets: int
+    projected_1rm_kg: float | None
+
+
+class WarmupPlan(BaseModel):
+    duration_min: int
+    focus_muscles: list[str]
+    exercises: list[WarmupRecommendation]
+
+
+InsightHistoryStatus = Literal["no_history", "no_load_history", "limited_history", "ok"]
+
+
 class ExerciseInsightsResponse(BaseModel):
     exercise_id: str
     exercise_name: str
     generated_at: datetime
+    # no_history: nothing logged; no_load_history: only unloaded sets (no 1RM possible);
+    # limited_history: fewer than 3 loaded entries (no projection); ok: projection available.
+    history_status: InsightHistoryStatus
     historical_workouts: int
     estimated_1rm_kg: float | None
-    next_session: dict[str, float | int | None]
-    warm_up: dict[str, Any]
+    # None whenever there is no loaded history to base a target on.
+    next_session: NextSessionTarget | None
+    # General muscle-group warm-up guidance; not derived from the user's history.
+    warm_up: WarmupPlan
     recovery: ExerciseRecoveryInsight
     rationale: str
 
@@ -301,8 +322,9 @@ class UserTrainingProfileResponse(BaseModel):
     injury_notes: str | None = None
 
 
+# "caution" marks safety notes (e.g. injury limitations); it never drives overall_status.
 RecommendationStatus = Literal[
-    "actionable", "clear", "insufficient_data", "profile_incomplete"
+    "actionable", "clear", "insufficient_data", "profile_incomplete", "caution"
 ]
 
 
@@ -401,9 +423,9 @@ class AnalyzedExercise(BaseModel):
 class AnalyzedWorkoutSession(BaseModel):
     session_id: str
     started_at: datetime
-    mood: int
-    energy: int
-    sleep_quality: int
+    mood: int | None
+    energy: int | None
+    sleep_quality: int | None
     session_volume_kg_reps: float
     total_reps: int
     exercises: list[AnalyzedExercise]

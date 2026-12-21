@@ -15,7 +15,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from src.api.middleware.auth import get_current_user
-from src.core.models.workout_schemas import WorkoutLogRequest, WorkoutLogResponse
+from src.core.models.workout_schemas import (
+    ExerciseProgressResponse,
+    WorkoutExportResponse,
+    WorkoutHistoryResponse,
+    WorkoutLogRequest,
+    WorkoutLogResponse,
+)
 from src.data.database import get_db
 from src.data.models.fitness import Exercise, WorkoutLog, WorkoutSession, WorkoutSet
 
@@ -136,23 +142,42 @@ async def log_workout(
         )
 
     metadata = payload.session_metadata
-    started_at = payload.started_at or datetime.now(timezone.utc)
-    if started_at.tzinfo is None:
-        started_at = started_at.replace(tzinfo=timezone.utc)
-    workout = WorkoutSession(
-        user_id=user_id,
-        started_at=started_at,
-        completed_at=datetime.now(timezone.utc),
-        mood=metadata.mood,
-        energy=metadata.energy,
-        sleep_quality=metadata.sleep_quality,
-        bodyweight_kg=metadata.bodyweight_kg,
-        notes=metadata.notes,
-        entries=[],
-    )
+    now = datetime.now(timezone.utc)
+    if payload.session_id is not None:
+        existing = await db.execute(
+            select(WorkoutSession)
+            .options(_session_query())
+            .where(WorkoutSession.id == payload.session_id, WorkoutSession.user_id == user_id)
+        )
+        workout = existing.scalar_one_or_none()
+        if workout is None:
+            raise HTTPException(status_code=404, detail="Workout session not found")
+        workout.completed_at = now
+        # Only overwrite check-in fields the client explicitly sent for this save.
+        if "session_metadata" in payload.model_fields_set:
+            for field in metadata.model_fields_set:
+                setattr(workout, field, getattr(metadata, field))
+    else:
+        started_at = payload.started_at or now
+        if started_at.tzinfo is None:
+            started_at = started_at.replace(tzinfo=timezone.utc)
+        if started_at > now + timedelta(minutes=5):
+            raise HTTPException(status_code=422, detail="started_at cannot be in the future")
+        workout = WorkoutSession(
+            user_id=user_id,
+            started_at=started_at,
+            completed_at=now,
+            mood=metadata.mood,
+            energy=metadata.energy,
+            sleep_quality=metadata.sleep_quality,
+            bodyweight_kg=metadata.bodyweight_kg,
+            notes=metadata.notes,
+            entries=[],
+        )
 
     insights = []
     total_volume = 0.0
+    new_entries: list[WorkoutLog] = []
     for entry_input in payload.entries:
         reps_total = sum(item.reps for item in entry_input.sets)
         entry = WorkoutLog(
@@ -180,8 +205,14 @@ async def log_workout(
             ],
         )
         workout.entries.append(entry)
+        new_entries.append(entry)
+        key = entry_input.exercise.casefold()
         current_max = max((item.weight_kg for item in entry_input.sets), default=0.0)
-        old_max = previous_max.get(entry_input.exercise.casefold(), 0.0)
+        # A first-ever entry has no baseline, so it is never reported as a personal record.
+        has_history = key in previous_max
+        old_max = previous_max.get(key) if has_history else None
+        is_pr = has_history and current_max > (old_max or 0.0)
+        previous_max[key] = max(previous_max.get(key, 0.0), current_max)
         total_volume += sum(item.reps * item.weight_kg for item in entry_input.sets)
         form_quality = (
             "not_recorded"
@@ -193,18 +224,21 @@ async def log_workout(
         insights.append(
             {
                 "exercise": entry_input.exercise,
-                "is_pr": current_max > old_max,
+                "is_pr": is_pr,
                 "prev_max_kg": old_max,
                 "form_quality": form_quality,
                 "suggestion": (
                     "New weight personal record."
-                    if current_max > old_max
+                    if is_pr
+                    else "First logged entry for this exercise; this sets your baseline."
+                    if not has_history
                     else "Keep building consistent quality sets."
                 ),
             }
         )
 
-    db.add(workout)
+    if payload.session_id is None:
+        db.add(workout)
     try:
         await db.commit()
     except Exception:
@@ -214,14 +248,14 @@ async def log_workout(
 
     return WorkoutLogResponse(
         session_id=str(workout.id),
-        logged_entries=len(workout.entries),
+        logged_entries=len(new_entries),
         total_volume=total_volume,
         insights=insights,
         timestamp=workout.started_at.isoformat(),
     )
 
 
-@router.get("/history")
+@router.get("/history", response_model=WorkoutHistoryResponse)
 async def get_history(
     current_user: Annotated[str, Depends(get_current_user)],
     db: Annotated[AsyncSession, Depends(get_db)],
@@ -253,7 +287,11 @@ async def get_history(
     return {"records": records, "count": len(records), "limit": limit, "offset": offset}
 
 
-@router.get("/export", response_model=None)
+@router.get(
+    "/export",
+    response_model=WorkoutExportResponse,
+    responses={200: {"content": {"text/csv": {"schema": {"type": "string"}}}}},
+)
 async def export_workouts(
     current_user: Annotated[str, Depends(get_current_user)],
     db: Annotated[AsyncSession, Depends(get_db)],
@@ -354,7 +392,7 @@ async def export_workouts(
     }
 
 
-@router.delete("/sessions/{session_id}")
+@router.delete("/sessions/{session_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_session(
     session_id: uuid.UUID,
     current_user: Annotated[str, Depends(get_current_user)],
@@ -371,10 +409,10 @@ async def delete_session(
         raise HTTPException(status_code=404, detail="Workout session not found")
     await db.delete(workout)
     await db.commit()
-    return {"status": "deleted"}
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
-@router.delete("/entries/{entry_id}")
+@router.delete("/entries/{entry_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_workout_entry(
     entry_id: int,
     current_user: Annotated[str, Depends(get_current_user)],
@@ -397,10 +435,10 @@ async def delete_workout_entry(
     else:
         await db.delete(entry)
     await db.commit()
-    return {"status": "deleted"}
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
-@router.get("/progress/{exercise}")
+@router.get("/progress/{exercise}", response_model=ExerciseProgressResponse)
 async def get_progress(
     exercise: str,
     current_user: Annotated[str, Depends(get_current_user)],
