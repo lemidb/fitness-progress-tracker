@@ -1,0 +1,267 @@
+{
+  "do": [
+    {
+      "action": "Repeat the same allowed lift in comparable sessions before changing its load or volume.",
+      "evidence": {
+        "minimum_sessions_per_exercise": 4,
+        "qualifying_exercises": 0
+      },
+      "exercise": null,
+      "muscle_group": null,
+      "reason": "A trend requires at least four distinct logged sessions for an allowed exercise; no exercise met that threshold.",
+      "rule_id": "strength_progression",
+      "status": "insufficient_data",
+      "title": "Progress primary compound lifts"
+    },
+    {
+      "action": "Continue logging sessions over at least four weeks before classifying weekly frequency.",
+      "evidence": {
+        "days": 56,
+        "minimum_days": 28,
+        "minimum_sessions": 4,
+        "sessions": 3
+      },
+      "exercise": null,
+      "muscle_group": null,
+      "reason": "Frequency consistency requires a 28-day window and at least four logged sessions.",
+      "rule_id": "strength_frequency",
+      "status": "insufficient_data",
+      "title": "Assess training consistency"
+    },
+    {
+      "action": "Train only movements and ranges of motion you have been cleared to perform; skip or swap any recommended exercise that aggravates your noted limitation.",
+      "evidence": {},
+      "exercise": null,
+      "muscle_group": null,
+      "reason": "Your profile includes injury or movement-limitation notes, which the evaluator cannot map to medical exercise clearance.",
+      "rule_id": "injury_limitations",
+      "status": "caution",
+      "title": "Respect your movement limitations"
+    }
+  ],
+  "dont": [
+    {
+      "action": "Do not make a large load increase or decrease based on this history yet.",
+      "evidence": {
+        "minimum_sessions_per_exercise": 4
+      },
+      "exercise": null,
+      "muscle_group": null,
+      "reason": "There are not enough repeated, allowed exercise observations to distinguish progression from normal variation.",
+      "rule_id": "strength_load_change",
+      "status": "insufficient_data",
+      "title": "Avoid trend-based load changes"
+    },
+    {
+      "action": "Keep compound volume stable and add sets only when performance and recovery support it.",
+      "evidence": {
+        "compound_hard_sets": 6,
+        "hard_sets_per_week": 0.8,
+        "threshold": 15
+      },
+      "exercise": null,
+      "muscle_group": null,
+      "reason": "The log contains 0.8 RPE-confirmed compound hard sets per week, not above the 15-set review threshold.",
+      "rule_id": "strength_compound_volume",
+      "status": "clear",
+      "title": "No compound-volume cap indicated"
+    },
+    {
+      "action": "Keep monitoring effort and recovery; current logged signals do not support reducing volume solely for fatigue.",
+      "evidence": {
+        "fatigue_signals": 0,
+        "low_recovery_sessions": 0
+      },
+      "exercise": null,
+      "muscle_group": null,
+      "reason": "Only 0 sessions met the high-fatigue rule; two are required to flag a repeated pattern.",
+      "rule_id": "strength_fatigue",
+      "status": "clear",
+      "title": "No repeated fatigue spike detected"
+    },
+    {
+      "action": "Do not use these recommendations to override a clinician's restrictions or to continue movements that worsen symptoms.",
+      "evidence": {},
+      "exercise": null,
+      "muscle_group": null,
+      "reason": "Free-text limitations are not interpreted as a diagnosis; the plan only excludes movements matching common keywords.",
+      "rule_id": "injury_exercise_safety",
+      "status": "caution",
+      "title": "Don't let automated advice override clinical guidance"
+    }
+  ],
+  "generated_at": "2026-12-01T12:00:00Z",
+  "goal": "strength",
+  "lookback_days": 56,
+  "overall_status": "insufficient_data",
+  "plan": {
+    "coaching_notes": [
+      "Movements matching the free-text injury limitation were excluded; obtain clinical clearance for injury-specific choices.",
+      "This is a 12-week base block based on 3 training days and 60-minute sessions.",
+      "Rest 1-2 minutes for accessory work and 2-3 minutes for compound lifts unless the listed exercise guidance specifies otherwise.",
+      "Record sets, reps, load, RPE, and recovery after every session; do not progress through pain."
+    ],
+    "duration_weeks": 12,
+    "overall_status": "actionable",
+    "progression_rule": "Increase load or completed reps only after all working sets meet the listed rep range and RPE with stable technique.",
+    "schedule": [
+      {
+        "day": 1,
+        "duration_minutes": 60,
+        "exercises": [
+          {
+            "muscle_group": "chest",
+            "name": "Barbell Bench Press",
+            "progression": "When every set reaches the top of the rep range with consistent form, add the smallest available load next time.",
+            "rep_range": "3-5",
+            "rest_seconds": 150,
+            "rpe": "RPE 7-8",
+            "sets": 3
+          },
+          {
+            "muscle_group": "chest",
+            "name": "Dumbbell Bench Press",
+            "progression": "When every set reaches the top of the rep range with consistent form, add the smallest available load next time.",
+            "rep_range": "3-5",
+            "rest_seconds": 150,
+            "rpe": "RPE 7-8",
+            "sets": 3
+          },
+          {
+            "muscle_group": "back",
+            "name": "Barbell Row",
+            "progression": "When every set reaches the top of the rep range with consistent form, add the smallest available load next time.",
+            "rep_range": "3-5",
+            "rest_seconds": 150,
+            "rpe": "RPE 7-8",
+            "sets": 3
+          },
+          {
+            "muscle_group": "back",
+            "name": "One-Arm Dumbbell Row",
+            "progression": "When every set reaches the top of the rep range with consistent form, add the smallest available load next time.",
+            "rep_range": "3-5",
+            "rest_seconds": 150,
+            "rpe": "RPE 7-8",
+            "sets": 3
+          }
+        ],
+        "focus": "Full body A",
+        "label": "Day 1: Full body A"
+      },
+      {
+        "day": 2,
+        "duration_minutes": 60,
+        "exercises": [
+          {
+            "muscle_group": "legs",
+            "name": "Romanian Deadlift",
+            "progression": "When every set reaches the top of the rep range with consistent form, add the smallest available load next time.",
+            "rep_range": "3-5",
+            "rest_seconds": 150,
+            "rpe": "RPE 7-8",
+            "sets": 3
+          },
+          {
+            "muscle_group": "legs",
+            "name": "Dumbbell Romanian Deadlift",
+            "progression": "When every set reaches the top of the rep range with consistent form, add the smallest available load next time.",
+            "rep_range": "3-5",
+            "rest_seconds": 150,
+            "rpe": "RPE 7-8",
+            "sets": 3
+          },
+          {
+            "muscle_group": "shoulders",
+            "name": "Overhead Press",
+            "progression": "When every set reaches the top of the rep range with consistent form, add the smallest available load next time.",
+            "rep_range": "3-5",
+            "rest_seconds": 150,
+            "rpe": "RPE 7-8",
+            "sets": 3
+          },
+          {
+            "muscle_group": "shoulders",
+            "name": "Dumbbell Shoulder Press",
+            "progression": "When every set reaches the top of the rep range with consistent form, add the smallest available load next time.",
+            "rep_range": "3-5",
+            "rest_seconds": 150,
+            "rpe": "RPE 7-8",
+            "sets": 3
+          }
+        ],
+        "focus": "Full body B",
+        "label": "Day 2: Full body B"
+      },
+      {
+        "day": 3,
+        "duration_minutes": 60,
+        "exercises": [
+          {
+            "muscle_group": "back",
+            "name": "Barbell Row",
+            "progression": "When every set reaches the top of the rep range with consistent form, add the smallest available load next time.",
+            "rep_range": "3-5",
+            "rest_seconds": 150,
+            "rpe": "RPE 7-8",
+            "sets": 3
+          },
+          {
+            "muscle_group": "back",
+            "name": "One-Arm Dumbbell Row",
+            "progression": "When every set reaches the top of the rep range with consistent form, add the smallest available load next time.",
+            "rep_range": "3-5",
+            "rest_seconds": 150,
+            "rpe": "RPE 7-8",
+            "sets": 3
+          },
+          {
+            "muscle_group": "chest",
+            "name": "Barbell Bench Press",
+            "progression": "When every set reaches the top of the rep range with consistent form, add the smallest available load next time.",
+            "rep_range": "3-5",
+            "rest_seconds": 150,
+            "rpe": "RPE 7-8",
+            "sets": 3
+          },
+          {
+            "muscle_group": "chest",
+            "name": "Dumbbell Bench Press",
+            "progression": "When every set reaches the top of the rep range with consistent form, add the smallest available load next time.",
+            "rep_range": "3-5",
+            "rest_seconds": 150,
+            "rpe": "RPE 7-8",
+            "sets": 3
+          }
+        ],
+        "focus": "Full body C",
+        "label": "Day 3: Full body C"
+      }
+    ],
+    "title": "Strength Progression Block"
+  },
+  "profile_context": {
+    "age": null,
+    "available_equipment": [
+      "barbell",
+      "dumbbells"
+    ],
+    "avoid_exercises": [],
+    "avoid_muscle_groups": [],
+    "biological_sex": null,
+    "bmi_kg_m2": null,
+    "bmi_note": null,
+    "bodyweight_kg": null,
+    "experience_level": "intermediate",
+    "goal": "strength",
+    "height_cm": null,
+    "injury_notes": "Mild left knee discomfort",
+    "preferred_muscle_groups": [],
+    "session_duration_min": 60,
+    "training_style": null,
+    "unit_system": "metric",
+    "weekly_training_days": 3
+  },
+  "sessions_analyzed": 3,
+  "sets_analyzed": 6
+}

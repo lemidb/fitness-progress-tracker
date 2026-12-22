@@ -1,0 +1,23 @@
+{
+  "insights": [
+    {
+      "exercise": "Bench Press",
+      "form_quality": "not_recorded",
+      "is_pr": true,
+      "prev_max_kg": 80.0,
+      "suggestion": "New weight personal record."
+    },
+    {
+      "exercise": "Cable Row",
+      "form_quality": "not_recorded",
+      "is_pr": false,
+      "prev_max_kg": null,
+      "suggestion": "First logged entry for this exercise; this sets your baseline."
+    }
+  ],
+  "logged_entries": 2,
+  "session_id": "22222222-2222-4222-8222-222222222222",
+  "status": "success",
+  "timestamp": "2026-11-27T09:00:00+00:00",
+  "total_volume": 937.5
+}

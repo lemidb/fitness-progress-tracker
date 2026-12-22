@@ -1,0 +1,4122 @@
+{
+  "components": {
+    "schemas": {
+      "AccountDeletionResponse": {
+        "properties": {
+          "deleted": {
+            "title": "Deleted",
+            "type": "boolean"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "deleted",
+          "message"
+        ],
+        "title": "AccountDeletionResponse",
+        "type": "object"
+      },
+      "AnalyzedExercise": {
+        "properties": {
+          "average_rpe": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Average Rpe"
+          },
+          "best_set_1rm_kg": {
+            "title": "Best Set 1Rm Kg",
+            "type": "number"
+          },
+          "exercise": {
+            "title": "Exercise",
+            "type": "string"
+          },
+          "exercise_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exercise Id"
+          },
+          "exercise_type": {
+            "title": "Exercise Type",
+            "type": "string"
+          },
+          "muscle_group": {
+            "title": "Muscle Group",
+            "type": "string"
+          },
+          "sets": {
+            "items": {
+              "$ref": "#/components/schemas/AnalyzedSet"
+            },
+            "title": "Sets",
+            "type": "array"
+          },
+          "total_reps": {
+            "title": "Total Reps",
+            "type": "integer"
+          },
+          "volume_kg_reps": {
+            "title": "Volume Kg Reps",
+            "type": "number"
+          }
+        },
+        "required": [
+          "exercise_id",
+          "exercise",
+          "exercise_type",
+          "muscle_group",
+          "total_reps",
+          "volume_kg_reps",
+          "best_set_1rm_kg",
+          "average_rpe",
+          "sets"
+        ],
+        "title": "AnalyzedExercise",
+        "type": "object"
+      },
+      "AnalyzedSet": {
+        "properties": {
+          "estimated_1rm_kg": {
+            "title": "Estimated 1Rm Kg",
+            "type": "number"
+          },
+          "reps": {
+            "title": "Reps",
+            "type": "integer"
+          },
+          "rpe": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rpe"
+          },
+          "set_number": {
+            "title": "Set Number",
+            "type": "integer"
+          },
+          "volume_kg_reps": {
+            "title": "Volume Kg Reps",
+            "type": "number"
+          },
+          "weight_kg": {
+            "title": "Weight Kg",
+            "type": "number"
+          }
+        },
+        "required": [
+          "set_number",
+          "reps",
+          "weight_kg",
+          "rpe",
+          "volume_kg_reps",
+          "estimated_1rm_kg"
+        ],
+        "title": "AnalyzedSet",
+        "type": "object"
+      },
+      "AnalyzedWorkoutSession": {
+        "properties": {
+          "energy": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Energy"
+          },
+          "exercises": {
+            "items": {
+              "$ref": "#/components/schemas/AnalyzedExercise"
+            },
+            "title": "Exercises",
+            "type": "array"
+          },
+          "mood": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mood"
+          },
+          "session_id": {
+            "title": "Session Id",
+            "type": "string"
+          },
+          "session_volume_kg_reps": {
+            "title": "Session Volume Kg Reps",
+            "type": "number"
+          },
+          "sleep_quality": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sleep Quality"
+          },
+          "started_at": {
+            "format": "date-time",
+            "title": "Started At",
+            "type": "string"
+          },
+          "total_reps": {
+            "title": "Total Reps",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "session_id",
+          "started_at",
+          "mood",
+          "energy",
+          "sleep_quality",
+          "session_volume_kg_reps",
+          "total_reps",
+          "exercises"
+        ],
+        "title": "AnalyzedWorkoutSession",
+        "type": "object"
+      },
+      "Body_analyze_form_api_v1_ai_analyze_form_post": {
+        "properties": {
+          "exercise": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Exercise",
+            "type": "string"
+          },
+          "video": {
+            "anyOf": [
+              {
+                "format": "binary",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Video"
+          },
+          "video_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Video Url"
+          }
+        },
+        "required": [
+          "exercise"
+        ],
+        "title": "Body_analyze_form_api_v1_ai_analyze_form_post",
+        "type": "object"
+      },
+      "CalendarEventCreate": {
+        "properties": {
+          "description": {
+            "default": "",
+            "maxLength": 5000,
+            "title": "Description",
+            "type": "string"
+          },
+          "end": {
+            "format": "date-time",
+            "title": "End",
+            "type": "string"
+          },
+          "estimated_duration_min": {
+            "default": 60,
+            "maximum": 600.0,
+            "minimum": 1.0,
+            "title": "Estimated Duration Min",
+            "type": "integer"
+          },
+          "estimated_volume": {
+            "default": 0,
+            "maximum": 10000000.0,
+            "minimum": 0.0,
+            "title": "Estimated Volume",
+            "type": "integer"
+          },
+          "location": {
+            "default": "",
+            "maxLength": 500,
+            "title": "Location",
+            "type": "string"
+          },
+          "start": {
+            "format": "date-time",
+            "title": "Start",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          },
+          "type": {
+            "default": "strength",
+            "enum": [
+              "strength",
+              "cardio",
+              "flexibility",
+              "mixed"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "start",
+          "end"
+        ],
+        "title": "CalendarEventCreate",
+        "type": "object"
+      },
+      "CalendarEventResponse": {
+        "properties": {
+          "ai_insights": {
+            "title": "Ai Insights",
+            "type": "object"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "end": {
+            "format": "date-time",
+            "title": "End",
+            "type": "string"
+          },
+          "estimated_duration_min": {
+            "title": "Estimated Duration Min",
+            "type": "integer"
+          },
+          "estimated_volume": {
+            "title": "Estimated Volume",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "location": {
+            "title": "Location",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "start": {
+            "format": "date-time",
+            "title": "Start",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "start",
+          "end",
+          "description",
+          "location",
+          "type",
+          "estimated_duration_min",
+          "estimated_volume",
+          "ai_insights",
+          "source"
+        ],
+        "title": "CalendarEventResponse",
+        "type": "object"
+      },
+      "DateRangeOut": {
+        "properties": {
+          "end": {
+            "format": "date-time",
+            "title": "End",
+            "type": "string"
+          },
+          "start": {
+            "format": "date-time",
+            "title": "Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "start",
+          "end"
+        ],
+        "title": "DateRangeOut",
+        "type": "object"
+      },
+      "EntryInsight": {
+        "properties": {
+          "exercise": {
+            "title": "Exercise",
+            "type": "string"
+          },
+          "form_quality": {
+            "title": "Form Quality",
+            "type": "string"
+          },
+          "is_pr": {
+            "title": "Is Pr",
+            "type": "boolean"
+          },
+          "prev_max_kg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prev Max Kg"
+          },
+          "suggestion": {
+            "title": "Suggestion",
+            "type": "string"
+          }
+        },
+        "required": [
+          "exercise",
+          "is_pr",
+          "prev_max_kg",
+          "form_quality",
+          "suggestion"
+        ],
+        "title": "EntryInsight",
+        "type": "object"
+      },
+      "ExerciseCreateRequest": {
+        "properties": {
+          "default_reps": {
+            "default": 10,
+            "maximum": 1000.0,
+            "minimum": 1.0,
+            "title": "Default Reps",
+            "type": "integer"
+          },
+          "default_sets": {
+            "default": 3,
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Default Sets",
+            "type": "integer"
+          },
+          "default_weight_kg": {
+            "default": 50,
+            "maximum": 1000.0,
+            "minimum": 0.0,
+            "title": "Default Weight Kg",
+            "type": "number"
+          },
+          "exercise_type": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ExerciseType"
+              }
+            ],
+            "default": "strength"
+          },
+          "muscle_group": {
+            "$ref": "#/components/schemas/MuscleGroup"
+          },
+          "name": {
+            "maxLength": 100,
+            "minLength": 2,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "muscle_group"
+        ],
+        "title": "ExerciseCreateRequest",
+        "type": "object"
+      },
+      "ExerciseInsightsResponse": {
+        "properties": {
+          "estimated_1rm_kg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimated 1Rm Kg"
+          },
+          "exercise_id": {
+            "title": "Exercise Id",
+            "type": "string"
+          },
+          "exercise_name": {
+            "title": "Exercise Name",
+            "type": "string"
+          },
+          "generated_at": {
+            "format": "date-time",
+            "title": "Generated At",
+            "type": "string"
+          },
+          "historical_workouts": {
+            "title": "Historical Workouts",
+            "type": "integer"
+          },
+          "history_status": {
+            "enum": [
+              "no_history",
+              "no_load_history",
+              "limited_history",
+              "ok"
+            ],
+            "title": "History Status",
+            "type": "string"
+          },
+          "next_session": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NextSessionTarget"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rationale": {
+            "title": "Rationale",
+            "type": "string"
+          },
+          "recovery": {
+            "$ref": "#/components/schemas/ExerciseRecoveryInsight"
+          },
+          "warm_up": {
+            "$ref": "#/components/schemas/WarmupPlan"
+          }
+        },
+        "required": [
+          "exercise_id",
+          "exercise_name",
+          "generated_at",
+          "history_status",
+          "historical_workouts",
+          "estimated_1rm_kg",
+          "next_session",
+          "warm_up",
+          "recovery",
+          "rationale"
+        ],
+        "title": "ExerciseInsightsResponse",
+        "type": "object"
+      },
+      "ExerciseProgressResponse": {
+        "properties": {
+          "avg_volume": {
+            "title": "Avg Volume",
+            "type": "number"
+          },
+          "avg_weight": {
+            "title": "Avg Weight",
+            "type": "number"
+          },
+          "date_range": {
+            "$ref": "#/components/schemas/DateRangeOut"
+          },
+          "exercise": {
+            "title": "Exercise",
+            "type": "string"
+          },
+          "max_volume": {
+            "title": "Max Volume",
+            "type": "number"
+          },
+          "max_weight": {
+            "title": "Max Weight",
+            "type": "number"
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/ProgressPointOut"
+            },
+            "title": "Points",
+            "type": "array"
+          },
+          "prs": {
+            "items": {
+              "$ref": "#/components/schemas/PersonalRecordOut"
+            },
+            "title": "Prs",
+            "type": "array"
+          },
+          "total_workouts": {
+            "title": "Total Workouts",
+            "type": "integer"
+          },
+          "trend": {
+            "$ref": "#/components/schemas/ProgressTrendOut"
+          }
+        },
+        "required": [
+          "exercise",
+          "date_range",
+          "total_workouts",
+          "max_weight",
+          "avg_weight",
+          "max_volume",
+          "avg_volume",
+          "trend",
+          "prs",
+          "points"
+        ],
+        "title": "ExerciseProgressResponse",
+        "type": "object"
+      },
+      "ExerciseProgressSummary": {
+        "properties": {
+          "best_estimated_1rm_kg": {
+            "title": "Best Estimated 1Rm Kg",
+            "type": "number"
+          },
+          "estimated_1rm_change_percent": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimated 1Rm Change Percent"
+          },
+          "exercise": {
+            "title": "Exercise",
+            "type": "string"
+          },
+          "exercise_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exercise Id"
+          },
+          "latest_date": {
+            "format": "date-time",
+            "title": "Latest Date",
+            "type": "string"
+          },
+          "latest_estimated_1rm_kg": {
+            "title": "Latest Estimated 1Rm Kg",
+            "type": "number"
+          },
+          "recommendation": {
+            "title": "Recommendation",
+            "type": "string"
+          },
+          "trend": {
+            "enum": [
+              "improving",
+              "maintaining",
+              "declining",
+              "insufficient_data"
+            ],
+            "title": "Trend",
+            "type": "string"
+          },
+          "volume_change_percent": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Volume Change Percent"
+          },
+          "workout_count": {
+            "title": "Workout Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "exercise_id",
+          "exercise",
+          "workout_count",
+          "latest_date",
+          "latest_estimated_1rm_kg",
+          "best_estimated_1rm_kg",
+          "estimated_1rm_change_percent",
+          "volume_change_percent",
+          "trend",
+          "recommendation"
+        ],
+        "title": "ExerciseProgressSummary",
+        "type": "object"
+      },
+      "ExerciseRecoveryInsight": {
+        "properties": {
+          "energy": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Energy"
+          },
+          "mood": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mood"
+          },
+          "readiness": {
+            "enum": [
+              "ready",
+              "moderate",
+              "recovery",
+              "unknown"
+            ],
+            "title": "Readiness",
+            "type": "string"
+          },
+          "recommendation": {
+            "title": "Recommendation",
+            "type": "string"
+          },
+          "sleep_quality": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sleep Quality"
+          }
+        },
+        "required": [
+          "readiness",
+          "energy",
+          "sleep_quality",
+          "mood",
+          "recommendation"
+        ],
+        "title": "ExerciseRecoveryInsight",
+        "type": "object"
+      },
+      "ExerciseResponse": {
+        "properties": {
+          "default_reps": {
+            "title": "Default Reps",
+            "type": "integer"
+          },
+          "default_sets": {
+            "title": "Default Sets",
+            "type": "integer"
+          },
+          "default_weight_kg": {
+            "title": "Default Weight Kg",
+            "type": "number"
+          },
+          "exercise_type": {
+            "title": "Exercise Type",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "muscle_group": {
+            "title": "Muscle Group",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "muscle_group",
+          "exercise_type",
+          "default_weight_kg",
+          "default_sets",
+          "default_reps"
+        ],
+        "title": "ExerciseResponse",
+        "type": "object"
+      },
+      "ExerciseType": {
+        "enum": [
+          "strength",
+          "cardio",
+          "flexibility",
+          "mixed"
+        ],
+        "title": "ExerciseType",
+        "type": "string"
+      },
+      "ExportedWorkoutSession": {
+        "properties": {
+          "bodyweight_kg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bodyweight Kg"
+          },
+          "completed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed At"
+          },
+          "energy": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Energy"
+          },
+          "exercise_count": {
+            "title": "Exercise Count",
+            "type": "integer"
+          },
+          "exercises": {
+            "items": {
+              "$ref": "#/components/schemas/WorkoutEntryOut"
+            },
+            "title": "Exercises",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "mood": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mood"
+          },
+          "notes": {
+            "title": "Notes",
+            "type": "string"
+          },
+          "sleep_quality": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sleep Quality"
+          },
+          "started_at": {
+            "format": "date-time",
+            "title": "Started At",
+            "type": "string"
+          },
+          "total_volume": {
+            "title": "Total Volume",
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "started_at",
+          "completed_at",
+          "mood",
+          "energy",
+          "sleep_quality",
+          "bodyweight_kg",
+          "notes",
+          "exercise_count",
+          "total_volume",
+          "exercises"
+        ],
+        "title": "ExportedWorkoutSession",
+        "type": "object"
+      },
+      "FormAnalysisResponse": {
+        "properties": {
+          "exercise": {
+            "title": "Exercise",
+            "type": "string"
+          },
+          "feedback": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Feedback",
+            "type": "array"
+          },
+          "form_score": {
+            "title": "Form Score",
+            "type": "number"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "range_of_motion": {
+            "title": "Range Of Motion",
+            "type": "number"
+          }
+        },
+        "required": [
+          "exercise",
+          "form_score",
+          "range_of_motion",
+          "feedback",
+          "model"
+        ],
+        "title": "FormAnalysisResponse",
+        "type": "object"
+      },
+      "GoalRecommendationsResponse": {
+        "properties": {
+          "do": {
+            "items": {
+              "$ref": "#/components/schemas/TrainingRecommendation"
+            },
+            "title": "Do",
+            "type": "array"
+          },
+          "dont": {
+            "items": {
+              "$ref": "#/components/schemas/TrainingRecommendation"
+            },
+            "title": "Dont",
+            "type": "array"
+          },
+          "generated_at": {
+            "format": "date-time",
+            "title": "Generated At",
+            "type": "string"
+          },
+          "goal": {
+            "anyOf": [
+              {
+                "enum": [
+                  "hypertrophy",
+                  "fat_loss",
+                  "recomp",
+                  "strength"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Goal"
+          },
+          "lookback_days": {
+            "title": "Lookback Days",
+            "type": "integer"
+          },
+          "overall_status": {
+            "enum": [
+              "actionable",
+              "clear",
+              "insufficient_data",
+              "profile_incomplete"
+            ],
+            "title": "Overall Status",
+            "type": "string"
+          },
+          "plan": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WorkoutPlan"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "profile_context": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RecommendationProfileContext"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sessions_analyzed": {
+            "title": "Sessions Analyzed",
+            "type": "integer"
+          },
+          "sets_analyzed": {
+            "title": "Sets Analyzed",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "goal",
+          "lookback_days",
+          "generated_at",
+          "sessions_analyzed",
+          "sets_analyzed",
+          "overall_status",
+          "do",
+          "dont"
+        ],
+        "title": "GoalRecommendationsResponse",
+        "type": "object"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "title": "Detail",
+            "type": "array"
+          }
+        },
+        "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "MuscleGroup": {
+        "enum": [
+          "chest",
+          "back",
+          "legs",
+          "shoulders",
+          "arms",
+          "core",
+          "full_body"
+        ],
+        "title": "MuscleGroup",
+        "type": "string"
+      },
+      "NextSessionTarget": {
+        "properties": {
+          "projected_1rm_kg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Projected 1Rm Kg"
+          },
+          "target_reps": {
+            "title": "Target Reps",
+            "type": "integer"
+          },
+          "target_sets": {
+            "title": "Target Sets",
+            "type": "integer"
+          },
+          "target_weight_kg": {
+            "title": "Target Weight Kg",
+            "type": "number"
+          }
+        },
+        "required": [
+          "target_weight_kg",
+          "target_reps",
+          "target_sets",
+          "projected_1rm_kg"
+        ],
+        "title": "NextSessionTarget",
+        "type": "object"
+      },
+      "PersonalRecordOut": {
+        "properties": {
+          "date": {
+            "format": "date-time",
+            "title": "Date",
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "weight_pr",
+              "volume_pr",
+              "1rm_pr"
+            ],
+            "title": "Type",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "type",
+          "value",
+          "date"
+        ],
+        "title": "PersonalRecordOut",
+        "type": "object"
+      },
+      "ProgressPointOut": {
+        "properties": {
+          "date": {
+            "format": "date-time",
+            "title": "Date",
+            "type": "string"
+          },
+          "max_weight": {
+            "title": "Max Weight",
+            "type": "number"
+          },
+          "one_rm": {
+            "title": "One Rm",
+            "type": "number"
+          },
+          "volume": {
+            "title": "Volume",
+            "type": "number"
+          }
+        },
+        "required": [
+          "date",
+          "max_weight",
+          "volume",
+          "one_rm"
+        ],
+        "title": "ProgressPointOut",
+        "type": "object"
+      },
+      "ProgressTrendOut": {
+        "properties": {
+          "direction": {
+            "enum": [
+              "improving",
+              "maintaining",
+              "declining",
+              "insufficient_data"
+            ],
+            "title": "Direction",
+            "type": "string"
+          },
+          "projected_weight": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Projected Weight"
+          },
+          "slope": {
+            "title": "Slope",
+            "type": "number"
+          }
+        },
+        "required": [
+          "direction",
+          "slope",
+          "projected_weight"
+        ],
+        "title": "ProgressTrendOut",
+        "type": "object"
+      },
+      "RecommendationProfileContext": {
+        "properties": {
+          "age": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Age"
+          },
+          "available_equipment": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Available Equipment",
+            "type": "array"
+          },
+          "avoid_exercises": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Avoid Exercises",
+            "type": "array"
+          },
+          "avoid_muscle_groups": {
+            "items": {
+              "enum": [
+                "chest",
+                "back",
+                "legs",
+                "shoulders",
+                "arms",
+                "core",
+                "full_body"
+              ],
+              "type": "string"
+            },
+            "title": "Avoid Muscle Groups",
+            "type": "array"
+          },
+          "biological_sex": {
+            "anyOf": [
+              {
+                "enum": [
+                  "male",
+                  "female",
+                  "other",
+                  "prefer_not_to_say"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Biological Sex"
+          },
+          "bmi_kg_m2": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bmi Kg M2"
+          },
+          "bmi_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bmi Note"
+          },
+          "bodyweight_kg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bodyweight Kg"
+          },
+          "experience_level": {
+            "anyOf": [
+              {
+                "enum": [
+                  "beginner",
+                  "intermediate",
+                  "advanced"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Experience Level"
+          },
+          "goal": {
+            "anyOf": [
+              {
+                "enum": [
+                  "hypertrophy",
+                  "fat_loss",
+                  "recomp",
+                  "strength"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Goal"
+          },
+          "height_cm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Height Cm"
+          },
+          "injury_notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Injury Notes"
+          },
+          "preferred_muscle_groups": {
+            "items": {
+              "enum": [
+                "chest",
+                "back",
+                "legs",
+                "shoulders",
+                "arms",
+                "core",
+                "full_body"
+              ],
+              "type": "string"
+            },
+            "title": "Preferred Muscle Groups",
+            "type": "array"
+          },
+          "session_duration_min": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Session Duration Min"
+          },
+          "training_style": {
+            "anyOf": [
+              {
+                "enum": [
+                  "full_body",
+                  "upper_lower",
+                  "push_pull_legs",
+                  "circuit",
+                  "other"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Training Style"
+          },
+          "unit_system": {
+            "default": "metric",
+            "enum": [
+              "metric",
+              "imperial"
+            ],
+            "title": "Unit System",
+            "type": "string"
+          },
+          "weekly_training_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weekly Training Days"
+          }
+        },
+        "title": "RecommendationProfileContext",
+        "type": "object"
+      },
+      "SessionMetadataInput": {
+        "properties": {
+          "bodyweight_kg": {
+            "anyOf": [
+              {
+                "maximum": 300.0,
+                "minimum": 20.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bodyweight Kg"
+          },
+          "energy": {
+            "anyOf": [
+              {
+                "maximum": 10.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Energy"
+          },
+          "mood": {
+            "anyOf": [
+              {
+                "maximum": 10.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mood"
+          },
+          "notes": {
+            "default": "",
+            "maxLength": 2000,
+            "title": "Notes",
+            "type": "string"
+          },
+          "sleep_quality": {
+            "anyOf": [
+              {
+                "maximum": 10.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sleep Quality"
+          }
+        },
+        "title": "SessionMetadataInput",
+        "type": "object"
+      },
+      "TrainingAnalysisResponse": {
+        "properties": {
+          "exercise_progress": {
+            "items": {
+              "$ref": "#/components/schemas/ExerciseProgressSummary"
+            },
+            "title": "Exercise Progress",
+            "type": "array"
+          },
+          "general_recommendations": {
+            "items": {
+              "type": "string"
+            },
+            "title": "General Recommendations",
+            "type": "array"
+          },
+          "generated_at": {
+            "format": "date-time",
+            "title": "Generated At",
+            "type": "string"
+          },
+          "period_days": {
+            "title": "Period Days",
+            "type": "integer"
+          },
+          "sessions": {
+            "items": {
+              "$ref": "#/components/schemas/AnalyzedWorkoutSession"
+            },
+            "title": "Sessions",
+            "type": "array"
+          },
+          "sessions_analyzed": {
+            "title": "Sessions Analyzed",
+            "type": "integer"
+          },
+          "total_reps": {
+            "title": "Total Reps",
+            "type": "integer"
+          },
+          "total_volume_kg_reps": {
+            "title": "Total Volume Kg Reps",
+            "type": "number"
+          },
+          "truncated": {
+            "title": "Truncated",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "period_days",
+          "generated_at",
+          "sessions_analyzed",
+          "truncated",
+          "total_volume_kg_reps",
+          "total_reps",
+          "sessions",
+          "exercise_progress",
+          "general_recommendations"
+        ],
+        "title": "TrainingAnalysisResponse",
+        "type": "object"
+      },
+      "TrainingRecommendation": {
+        "properties": {
+          "action": {
+            "title": "Action",
+            "type": "string"
+          },
+          "evidence": {
+            "title": "Evidence",
+            "type": "object"
+          },
+          "exercise": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exercise"
+          },
+          "muscle_group": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Muscle Group"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "rule_id": {
+            "title": "Rule Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "actionable",
+              "clear",
+              "insufficient_data",
+              "profile_incomplete",
+              "caution"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "rule_id",
+          "title",
+          "action",
+          "reason",
+          "status"
+        ],
+        "title": "TrainingRecommendation",
+        "type": "object"
+      },
+      "UserProfile": {
+        "properties": {
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "user_id": {
+            "title": "User Id",
+            "type": "string"
+          },
+          "username": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Username"
+          }
+        },
+        "required": [
+          "user_id"
+        ],
+        "title": "UserProfile",
+        "type": "object"
+      },
+      "UserTrainingProfileResponse": {
+        "properties": {
+          "age": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Age"
+          },
+          "available_equipment": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Available Equipment",
+            "type": "array"
+          },
+          "avoid_exercises": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Avoid Exercises",
+            "type": "array"
+          },
+          "avoid_muscle_groups": {
+            "items": {
+              "enum": [
+                "chest",
+                "back",
+                "legs",
+                "shoulders",
+                "arms",
+                "core",
+                "full_body"
+              ],
+              "type": "string"
+            },
+            "title": "Avoid Muscle Groups",
+            "type": "array"
+          },
+          "biological_sex": {
+            "anyOf": [
+              {
+                "enum": [
+                  "male",
+                  "female",
+                  "other",
+                  "prefer_not_to_say"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Biological Sex"
+          },
+          "bodyweight_kg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bodyweight Kg"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "experience_level": {
+            "anyOf": [
+              {
+                "enum": [
+                  "beginner",
+                  "intermediate",
+                  "advanced"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Experience Level"
+          },
+          "goal": {
+            "anyOf": [
+              {
+                "enum": [
+                  "hypertrophy",
+                  "fat_loss",
+                  "recomp",
+                  "strength"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Goal"
+          },
+          "height_cm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Height Cm"
+          },
+          "injury_notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Injury Notes"
+          },
+          "preferred_muscle_groups": {
+            "items": {
+              "enum": [
+                "chest",
+                "back",
+                "legs",
+                "shoulders",
+                "arms",
+                "core",
+                "full_body"
+              ],
+              "type": "string"
+            },
+            "title": "Preferred Muscle Groups",
+            "type": "array"
+          },
+          "session_duration_min": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Session Duration Min"
+          },
+          "training_style": {
+            "anyOf": [
+              {
+                "enum": [
+                  "full_body",
+                  "upper_lower",
+                  "push_pull_legs",
+                  "circuit",
+                  "other"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Training Style"
+          },
+          "unit_system": {
+            "default": "metric",
+            "enum": [
+              "metric",
+              "imperial"
+            ],
+            "title": "Unit System",
+            "type": "string"
+          },
+          "user_id": {
+            "title": "User Id",
+            "type": "string"
+          },
+          "username": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Username"
+          },
+          "weekly_training_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weekly Training Days"
+          }
+        },
+        "required": [
+          "user_id"
+        ],
+        "title": "UserTrainingProfileResponse",
+        "type": "object"
+      },
+      "UserTrainingProfileUpdate": {
+        "additionalProperties": false,
+        "properties": {
+          "age": {
+            "anyOf": [
+              {
+                "maximum": 120.0,
+                "minimum": 13.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Age"
+          },
+          "available_equipment": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Available Equipment"
+          },
+          "avoid_exercises": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 100,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avoid Exercises"
+          },
+          "avoid_muscle_groups": {
+            "anyOf": [
+              {
+                "items": {
+                  "enum": [
+                    "chest",
+                    "back",
+                    "legs",
+                    "shoulders",
+                    "arms",
+                    "core",
+                    "full_body"
+                  ],
+                  "type": "string"
+                },
+                "maxItems": 7,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avoid Muscle Groups"
+          },
+          "biological_sex": {
+            "anyOf": [
+              {
+                "enum": [
+                  "male",
+                  "female",
+                  "other",
+                  "prefer_not_to_say"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Biological Sex"
+          },
+          "bodyweight_kg": {
+            "anyOf": [
+              {
+                "maximum": 300.0,
+                "minimum": 20.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bodyweight Kg"
+          },
+          "experience_level": {
+            "anyOf": [
+              {
+                "enum": [
+                  "beginner",
+                  "intermediate",
+                  "advanced"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Experience Level"
+          },
+          "goal": {
+            "anyOf": [
+              {
+                "enum": [
+                  "hypertrophy",
+                  "fat_loss",
+                  "recomp",
+                  "strength"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Goal"
+          },
+          "height_cm": {
+            "anyOf": [
+              {
+                "maximum": 300.0,
+                "minimum": 50.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Height Cm"
+          },
+          "injury_notes": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Injury Notes"
+          },
+          "preferred_muscle_groups": {
+            "anyOf": [
+              {
+                "items": {
+                  "enum": [
+                    "chest",
+                    "back",
+                    "legs",
+                    "shoulders",
+                    "arms",
+                    "core",
+                    "full_body"
+                  ],
+                  "type": "string"
+                },
+                "maxItems": 7,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preferred Muscle Groups"
+          },
+          "session_duration_min": {
+            "anyOf": [
+              {
+                "maximum": 300.0,
+                "minimum": 15.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Session Duration Min"
+          },
+          "training_style": {
+            "anyOf": [
+              {
+                "enum": [
+                  "full_body",
+                  "upper_lower",
+                  "push_pull_legs",
+                  "circuit",
+                  "other"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Training Style"
+          },
+          "unit_system": {
+            "anyOf": [
+              {
+                "enum": [
+                  "metric",
+                  "imperial"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit System"
+          },
+          "username": {
+            "anyOf": [
+              {
+                "maxLength": 50,
+                "minLength": 2,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Username"
+          },
+          "weekly_training_days": {
+            "anyOf": [
+              {
+                "maximum": 7.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weekly Training Days"
+          }
+        },
+        "title": "UserTrainingProfileUpdate",
+        "type": "object"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Location",
+            "type": "array"
+          },
+          "msg": {
+            "title": "Message",
+            "type": "string"
+          },
+          "type": {
+            "title": "Error Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError",
+        "type": "object"
+      },
+      "WarmupPlan": {
+        "properties": {
+          "duration_min": {
+            "title": "Duration Min",
+            "type": "integer"
+          },
+          "exercises": {
+            "items": {
+              "$ref": "#/components/schemas/WarmupRecommendation"
+            },
+            "title": "Exercises",
+            "type": "array"
+          },
+          "focus_muscles": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Focus Muscles",
+            "type": "array"
+          }
+        },
+        "required": [
+          "duration_min",
+          "focus_muscles",
+          "exercises"
+        ],
+        "title": "WarmupPlan",
+        "type": "object"
+      },
+      "WarmupRecommendation": {
+        "properties": {
+          "duration_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Seconds"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "reps": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reps"
+          },
+          "sets": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sets"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "WarmupRecommendation",
+        "type": "object"
+      },
+      "WorkoutEntryInput": {
+        "additionalProperties": false,
+        "properties": {
+          "device_data": {
+            "title": "Device Data",
+            "type": "object"
+          },
+          "exercise": {
+            "maxLength": 100,
+            "minLength": 2,
+            "title": "Exercise",
+            "type": "string"
+          },
+          "exercise_id": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exercise Id"
+          },
+          "exercise_type": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ExerciseType"
+              }
+            ],
+            "default": "strength"
+          },
+          "form_score": {
+            "anyOf": [
+              {
+                "maximum": 10.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Form Score"
+          },
+          "muscle_group": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MuscleGroup"
+              }
+            ],
+            "default": "full_body"
+          },
+          "notes": {
+            "default": "",
+            "maxLength": 2000,
+            "title": "Notes",
+            "type": "string"
+          },
+          "range_of_motion": {
+            "anyOf": [
+              {
+                "maximum": 100.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Range Of Motion"
+          },
+          "rpe": {
+            "anyOf": [
+              {
+                "maximum": 10.0,
+                "minimum": 1.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rpe"
+          },
+          "sets": {
+            "items": {
+              "$ref": "#/components/schemas/WorkoutSetInput"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Sets",
+            "type": "array"
+          }
+        },
+        "required": [
+          "exercise",
+          "sets"
+        ],
+        "title": "WorkoutEntryInput",
+        "type": "object"
+      },
+      "WorkoutEntryOut": {
+        "properties": {
+          "estimated_1rm": {
+            "title": "Estimated 1Rm",
+            "type": "number"
+          },
+          "exercise": {
+            "title": "Exercise",
+            "type": "string"
+          },
+          "exercise_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exercise Id"
+          },
+          "exercise_type": {
+            "title": "Exercise Type",
+            "type": "string"
+          },
+          "form_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Form Score"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "muscle_group": {
+            "title": "Muscle Group",
+            "type": "string"
+          },
+          "notes": {
+            "title": "Notes",
+            "type": "string"
+          },
+          "range_of_motion": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Range Of Motion"
+          },
+          "rpe": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rpe"
+          },
+          "sets": {
+            "items": {
+              "$ref": "#/components/schemas/WorkoutSetOut"
+            },
+            "title": "Sets",
+            "type": "array"
+          },
+          "sets_count": {
+            "title": "Sets Count",
+            "type": "integer"
+          },
+          "total_reps": {
+            "title": "Total Reps",
+            "type": "integer"
+          },
+          "volume": {
+            "title": "Volume",
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "exercise_id",
+          "exercise",
+          "exercise_type",
+          "muscle_group",
+          "sets_count",
+          "total_reps",
+          "rpe",
+          "notes",
+          "form_score",
+          "range_of_motion",
+          "volume",
+          "estimated_1rm",
+          "sets"
+        ],
+        "title": "WorkoutEntryOut",
+        "type": "object"
+      },
+      "WorkoutExportResponse": {
+        "properties": {
+          "end_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End At"
+          },
+          "entry_count": {
+            "title": "Entry Count",
+            "type": "integer"
+          },
+          "exported_at": {
+            "format": "date-time",
+            "title": "Exported At",
+            "type": "string"
+          },
+          "session_count": {
+            "title": "Session Count",
+            "type": "integer"
+          },
+          "sessions": {
+            "items": {
+              "$ref": "#/components/schemas/ExportedWorkoutSession"
+            },
+            "title": "Sessions",
+            "type": "array"
+          },
+          "set_count": {
+            "title": "Set Count",
+            "type": "integer"
+          },
+          "start_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start At"
+          }
+        },
+        "required": [
+          "exported_at",
+          "start_at",
+          "end_at",
+          "session_count",
+          "entry_count",
+          "set_count",
+          "sessions"
+        ],
+        "title": "WorkoutExportResponse",
+        "type": "object"
+      },
+      "WorkoutHistoryResponse": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          },
+          "records": {
+            "items": {
+              "$ref": "#/components/schemas/WorkoutSessionOut"
+            },
+            "title": "Records",
+            "type": "array"
+          }
+        },
+        "required": [
+          "records",
+          "count",
+          "limit",
+          "offset"
+        ],
+        "title": "WorkoutHistoryResponse",
+        "type": "object"
+      },
+      "WorkoutLogRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/WorkoutEntryInput"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Entries",
+            "type": "array"
+          },
+          "session_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Session Id"
+          },
+          "session_metadata": {
+            "$ref": "#/components/schemas/SessionMetadataInput"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          }
+        },
+        "required": [
+          "entries"
+        ],
+        "title": "WorkoutLogRequest",
+        "type": "object"
+      },
+      "WorkoutLogResponse": {
+        "properties": {
+          "insights": {
+            "items": {
+              "$ref": "#/components/schemas/EntryInsight"
+            },
+            "title": "Insights",
+            "type": "array"
+          },
+          "logged_entries": {
+            "title": "Logged Entries",
+            "type": "integer"
+          },
+          "session_id": {
+            "title": "Session Id",
+            "type": "string"
+          },
+          "status": {
+            "default": "success",
+            "title": "Status",
+            "type": "string"
+          },
+          "timestamp": {
+            "title": "Timestamp",
+            "type": "string"
+          },
+          "total_volume": {
+            "title": "Total Volume",
+            "type": "number"
+          }
+        },
+        "required": [
+          "session_id",
+          "logged_entries",
+          "total_volume",
+          "insights",
+          "timestamp"
+        ],
+        "title": "WorkoutLogResponse",
+        "type": "object"
+      },
+      "WorkoutPlan": {
+        "properties": {
+          "coaching_notes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Coaching Notes",
+            "type": "array"
+          },
+          "duration_weeks": {
+            "enum": [
+              3,
+              12
+            ],
+            "title": "Duration Weeks",
+            "type": "integer"
+          },
+          "overall_status": {
+            "default": "actionable",
+            "enum": [
+              "actionable",
+              "profile_incomplete"
+            ],
+            "title": "Overall Status",
+            "type": "string"
+          },
+          "progression_rule": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Progression Rule",
+            "type": "string"
+          },
+          "schedule": {
+            "items": {
+              "$ref": "#/components/schemas/WorkoutPlanDay"
+            },
+            "title": "Schedule",
+            "type": "array"
+          },
+          "title": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "duration_weeks",
+          "progression_rule"
+        ],
+        "title": "WorkoutPlan",
+        "type": "object"
+      },
+      "WorkoutPlanDay": {
+        "properties": {
+          "day": {
+            "maximum": 7.0,
+            "minimum": 1.0,
+            "title": "Day",
+            "type": "integer"
+          },
+          "duration_minutes": {
+            "maximum": 300.0,
+            "minimum": 15.0,
+            "title": "Duration Minutes",
+            "type": "integer"
+          },
+          "exercises": {
+            "items": {
+              "$ref": "#/components/schemas/WorkoutPlanExercise"
+            },
+            "title": "Exercises",
+            "type": "array"
+          },
+          "focus": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Focus",
+            "type": "string"
+          },
+          "label": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "day",
+          "label",
+          "focus",
+          "duration_minutes"
+        ],
+        "title": "WorkoutPlanDay",
+        "type": "object"
+      },
+      "WorkoutPlanExercise": {
+        "properties": {
+          "muscle_group": {
+            "enum": [
+              "chest",
+              "back",
+              "legs",
+              "shoulders",
+              "arms",
+              "core",
+              "full_body"
+            ],
+            "title": "Muscle Group",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "progression": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Progression",
+            "type": "string"
+          },
+          "rep_range": {
+            "maxLength": 20,
+            "minLength": 1,
+            "title": "Rep Range",
+            "type": "string"
+          },
+          "rest_seconds": {
+            "maximum": 600.0,
+            "minimum": 15.0,
+            "title": "Rest Seconds",
+            "type": "integer"
+          },
+          "rpe": {
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Rpe",
+            "type": "string"
+          },
+          "sets": {
+            "maximum": 10.0,
+            "minimum": 1.0,
+            "title": "Sets",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "muscle_group",
+          "sets",
+          "rep_range",
+          "rest_seconds",
+          "rpe",
+          "progression"
+        ],
+        "title": "WorkoutPlanExercise",
+        "type": "object"
+      },
+      "WorkoutSessionOut": {
+        "properties": {
+          "bodyweight_kg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bodyweight Kg"
+          },
+          "completed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed At"
+          },
+          "energy": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Energy"
+          },
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/WorkoutEntryOut"
+            },
+            "title": "Entries",
+            "type": "array"
+          },
+          "exercise_count": {
+            "title": "Exercise Count",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "mood": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mood"
+          },
+          "notes": {
+            "title": "Notes",
+            "type": "string"
+          },
+          "sleep_quality": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sleep Quality"
+          },
+          "started_at": {
+            "format": "date-time",
+            "title": "Started At",
+            "type": "string"
+          },
+          "total_volume": {
+            "title": "Total Volume",
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "started_at",
+          "completed_at",
+          "mood",
+          "energy",
+          "sleep_quality",
+          "bodyweight_kg",
+          "notes",
+          "exercise_count",
+          "total_volume",
+          "entries"
+        ],
+        "title": "WorkoutSessionOut",
+        "type": "object"
+      },
+      "WorkoutSetInput": {
+        "properties": {
+          "reps": {
+            "maximum": 1000.0,
+            "minimum": 0.0,
+            "title": "Reps",
+            "type": "integer"
+          },
+          "rpe": {
+            "anyOf": [
+              {
+                "maximum": 10.0,
+                "minimum": 1.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rpe"
+          },
+          "weight_kg": {
+            "maximum": 1000.0,
+            "minimum": 0.0,
+            "title": "Weight Kg",
+            "type": "number"
+          }
+        },
+        "required": [
+          "reps",
+          "weight_kg"
+        ],
+        "title": "WorkoutSetInput",
+        "type": "object"
+      },
+      "WorkoutSetOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "reps": {
+            "title": "Reps",
+            "type": "integer"
+          },
+          "rpe": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rpe"
+          },
+          "set_number": {
+            "title": "Set Number",
+            "type": "integer"
+          },
+          "weight_kg": {
+            "title": "Weight Kg",
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "set_number",
+          "reps",
+          "weight_kg",
+          "rpe"
+        ],
+        "title": "WorkoutSetOut",
+        "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "HTTPBearer": {
+        "scheme": "bearer",
+        "type": "http"
+      }
+    }
+  },
+  "info": {
+    "description": "Fitness tracking API using Supabase Auth for identity and PostgreSQL for exercise catalogs, workouts, history, and progress.",
+    "title": "Fitness AI API",
+    "version": "1.0.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/": {
+      "get": {
+        "operationId": "root__get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Root",
+        "tags": [
+          "meta"
+        ]
+      }
+    },
+    "/api/v1/ai/analyze-form": {
+      "post": {
+        "description": "Analyze an uploaded clip or a public YouTube URL without retaining the video.",
+        "operationId": "analyze_form_api_v1_ai_analyze_form_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_analyze_form_api_v1_ai_analyze_form_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FormAnalysisResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Analyze Form",
+        "tags": [
+          "ai"
+        ]
+      }
+    },
+    "/api/v1/ai/goal-recommendations": {
+      "get": {
+        "description": "Return transparent, goal-aligned actions from this user's stored profile and logs.",
+        "operationId": "get_goal_recommendations_api_v1_ai_goal_recommendations_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 56,
+              "maximum": 3650,
+              "minimum": 7,
+              "title": "Days",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoalRecommendationsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Goal Recommendations",
+        "tags": [
+          "ai"
+        ]
+      }
+    },
+    "/api/v1/ai/insights": {
+      "get": {
+        "description": "Return warm-up guidance and a transparent estimate based on owned history.",
+        "operationId": "get_exercise_insights_api_v1_ai_insights_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "exercise",
+            "required": true,
+            "schema": {
+              "title": "Exercise",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExerciseInsightsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Exercise Insights",
+        "tags": [
+          "ai"
+        ]
+      }
+    },
+    "/api/v1/ai/training-analysis": {
+      "get": {
+        "description": "Analyze workout progression from owned sessions down to each logged set.",
+        "operationId": "get_training_analysis_api_v1_ai_training_analysis_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 365,
+              "maximum": 3650,
+              "minimum": 7,
+              "title": "Days",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 200,
+              "maximum": 500,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrainingAnalysisResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Training Analysis",
+        "tags": [
+          "ai"
+        ]
+      }
+    },
+    "/api/v1/auth/account": {
+      "delete": {
+        "description": "Permanently delete the authenticated user's Supabase and application data.",
+        "operationId": "delete_account_api_v1_auth_account_delete",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountDeletionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Delete Account",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/me": {
+      "get": {
+        "description": "Return the currently authenticated Supabase user profile.",
+        "operationId": "me_api_v1_auth_me_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserProfile"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Me",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/profile": {
+      "get": {
+        "description": "Return the authenticated user's training profile and safe defaults.",
+        "operationId": "get_profile_api_v1_auth_profile_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserTrainingProfileResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Profile",
+        "tags": [
+          "auth"
+        ]
+      },
+      "patch": {
+        "description": "Create or partially update the authenticated user's training preferences.",
+        "operationId": "update_profile_api_v1_auth_profile_patch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserTrainingProfileUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserTrainingProfileResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Update Profile",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/calendar/events": {
+      "get": {
+        "description": "List only the current user's scheduled events in a bounded time range.",
+        "operationId": "get_events_api_v1_calendar_events_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "days_ahead",
+            "required": false,
+            "schema": {
+              "default": 7,
+              "title": "Days Ahead",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "start_at",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start At"
+            }
+          },
+          {
+            "in": "query",
+            "name": "end_at",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "End At"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CalendarEventResponse"
+                  },
+                  "title": "Response Get Events Api V1 Calendar Events Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Events",
+        "tags": [
+          "calendar"
+        ]
+      },
+      "post": {
+        "description": "Create a manually scheduled event owned by the authenticated user.",
+        "operationId": "create_event_api_v1_calendar_events_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CalendarEventCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalendarEventResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create Event",
+        "tags": [
+          "calendar"
+        ]
+      }
+    },
+    "/api/v1/exercises": {
+      "get": {
+        "description": "Search the shared exercise catalog for authenticated users.",
+        "operationId": "list_exercises_api_v1_exercises_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Search"
+            }
+          },
+          {
+            "in": "query",
+            "name": "muscle_group",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/MuscleGroup"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Muscle Group"
+            }
+          },
+          {
+            "in": "query",
+            "name": "exercise_type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/ExerciseType"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Exercise Type"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ExerciseResponse"
+                  },
+                  "title": "Response List Exercises Api V1 Exercises Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Exercises",
+        "tags": [
+          "exercises"
+        ]
+      },
+      "post": {
+        "description": "Create a private exercise visible only to its owner.",
+        "operationId": "create_exercise_api_v1_exercises_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExerciseCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExerciseResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create Exercise",
+        "tags": [
+          "exercises"
+        ]
+      }
+    },
+    "/api/v1/exercises/{exercise_id}": {
+      "delete": {
+        "description": "Delete only a caller-owned custom exercise; shared catalog rows are immutable.",
+        "operationId": "delete_exercise_api_v1_exercises__exercise_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "exercise_id",
+            "required": true,
+            "schema": {
+              "title": "Exercise Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Delete Exercise",
+        "tags": [
+          "exercises"
+        ]
+      },
+      "get": {
+        "operationId": "get_exercise_api_v1_exercises__exercise_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "exercise_id",
+            "required": true,
+            "schema": {
+              "title": "Exercise Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExerciseResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Exercise",
+        "tags": [
+          "exercises"
+        ]
+      }
+    },
+    "/api/v1/workout/entries/{entry_id}": {
+      "delete": {
+        "description": "Delete one owned exercise entry and its sets, preserving the rest of the session.",
+        "operationId": "delete_workout_entry_api_v1_workout_entries__entry_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "entry_id",
+            "required": true,
+            "schema": {
+              "title": "Entry Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Delete Workout Entry",
+        "tags": [
+          "workout"
+        ]
+      }
+    },
+    "/api/v1/workout/export": {
+      "get": {
+        "description": "Export all of the authenticated user's workout sessions and set data.",
+        "operationId": "export_workouts_api_v1_workout_export_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "start_at",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start At"
+            }
+          },
+          {
+            "in": "query",
+            "name": "end_at",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "End At"
+            }
+          },
+          {
+            "in": "query",
+            "name": "format",
+            "required": false,
+            "schema": {
+              "default": "json",
+              "enum": [
+                "json",
+                "csv"
+              ],
+              "title": "Format",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkoutExportResponse"
+                }
+              },
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Export Workouts",
+        "tags": [
+          "workout"
+        ]
+      }
+    },
+    "/api/v1/workout/history": {
+      "get": {
+        "description": "Return this user's workout sessions with individually tracked sets.",
+        "operationId": "get_history_api_v1_workout_history_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "exercise",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Exercise"
+            }
+          },
+          {
+            "in": "query",
+            "name": "muscle_group",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 32,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Muscle Group"
+            }
+          },
+          {
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 90,
+              "maximum": 3650,
+              "minimum": 1,
+              "title": "Days",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkoutHistoryResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get History",
+        "tags": [
+          "workout"
+        ]
+      }
+    },
+    "/api/v1/workout/log": {
+      "post": {
+        "description": "Save a single exercise or a multi-exercise session atomically.",
+        "operationId": "log_workout_api_v1_workout_log_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkoutLogRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkoutLogResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Log Workout",
+        "tags": [
+          "workout"
+        ]
+      }
+    },
+    "/api/v1/workout/progress/{exercise}": {
+      "get": {
+        "description": "Calculate progress and personal records from the user's per-set data.",
+        "operationId": "get_progress_api_v1_workout_progress__exercise__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "exercise",
+            "required": true,
+            "schema": {
+              "title": "Exercise",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 365,
+              "maximum": 3650,
+              "minimum": 7,
+              "title": "Days",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExerciseProgressResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Progress",
+        "tags": [
+          "workout"
+        ]
+      }
+    },
+    "/api/v1/workout/sessions/{session_id}": {
+      "delete": {
+        "operationId": "delete_session_api_v1_workout_sessions__session_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Delete Session",
+        "tags": [
+          "workout"
+        ]
+      }
+    },
+    "/health": {
+      "get": {
+        "operationId": "health_health_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Health",
+        "tags": [
+          "meta"
+        ]
+      }
+    }
+  }
+}

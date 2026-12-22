@@ -1,58 +1,55 @@
-# Credentials (NEVER commit these)
-credentials/
-*.json
-!pyproject.toml
+# Root ignore rules for the fitness-ai monorepo.
+# Role-specific rules also live in fitness_ai/.gitignore (backend) and
+# fitness_ai_ui/.gitignore (Flutter app); keep them in sync with these.
 
-# Environment
+# --- Secrets / local env ---
 .env
-.env.local
-.env.*.local
+.env.*
+!.env.example
+credentials/
+*.jks
+*.keystore
+key.properties
 
-# Python
+# --- Python (backend) ---
+myenv312/
+.venv/
+venv/
 __pycache__/
 *.py[cod]
-*.pyo
-*.pyd
-.Python
-venv/
-env/
-.venv/
-*.egg-info/
-dist/
-build/
-.eggs/
-pip-wheel-metadata/
-.myenv312
-.vscode 
-
-
-# ML models and checkpoints
-/models/
-*.pth
-*.pt
-*.onnx
-*.pkl
-*.joblib
-
-# Temp files
-temp/
-*.mp4
-*.mov
-*.avi
-
-# IDE
-.vscode/
-.idea/
-*.swp
-*.swo
-
-# Tests
 .pytest_cache/
 .coverage
 htmlcov/
+temp/
 
-# Logs
+# --- Flutter / Dart (mobile) ---
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.pub-cache/
+build/
+
+# --- Node (legacy web prototype) ---
+node_modules/
+dist/
+
+# Legacy Vite/React web prototype that was never tracked in fitness_ai_ui's repo.
+# Left on disk and out of Git until a decision is made to keep or delete it.
+fitness_ai_ui/fitness-ai-ui/
+
+# --- IDE / OS ---
+.idea/
+*.iml
+*.ipr
+*.iws
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+.kilo/
+# Root-level only: fitness_ai_ui tracks its own .vscode/; fitness_ai/.gitignore ignores its own.
+/.vscode/
+
+# --- Logs ---
 *.log
 logs/
-credentials/*.json
-/myenv312
