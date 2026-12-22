@@ -79,10 +79,12 @@ class _ExportWorkoutSheetState extends ConsumerState<ExportWorkoutSheet> {
       if (mounted) {
         Navigator.pop(context);
         final box = context.findRenderObject() as RenderBox?;
-        await Share.shareXFiles(
-          [XFile(file.path)], 
-          text: 'My Fitness AI Workouts',
-          sharePositionOrigin: box != null ? box.localToGlobal(Offset.zero) & box.size : null,
+        await SharePlus.instance.share(
+          ShareParams(
+            files: [XFile(file.path)],
+            text: 'My Fitness AI workouts',
+            sharePositionOrigin: box != null ? box.localToGlobal(Offset.zero) & box.size : null,
+          ),
         );
       }
     } catch (e) {

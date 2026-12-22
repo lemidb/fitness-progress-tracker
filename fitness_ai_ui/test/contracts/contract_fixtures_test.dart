@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:fitness_ai_ui/core/models/progress.dart';
+import 'package:fitness_ai_ui/features/ai_labs/data/exercise_insights_dtos.dart';
 import 'package:fitness_ai_ui/features/ai_labs/data/training_analysis_dtos.dart';
 import 'package:fitness_ai_ui/features/history/data/history_dtos.dart';
 import 'package:fitness_ai_ui/features/recommendations/data/recommendation_dtos.dart';
@@ -91,6 +92,61 @@ void main() {
     expect(progress.points, hasLength(3));
     expect(progress.prs, hasLength(3));
     expect(progress.maxWeight, 85.0);
+    expect(progress.trend.direction, 'improving');
+    expect(progress.trend.projectedWeight, 102.5);
+  });
+
+  test('exercise progress with too little history has no projection', () {
+    final json = fixture('exercise_progress');
+    json['trend'] = {'direction': 'insufficient_data', 'slope': 0.0, 'projected_weight': null};
+
+    final progress = ProgressData.fromJson(json);
+
+    expect(progress.trend.direction, 'insufficient_data');
+    expect(progress.trend.projectedWeight, isNull);
+  });
+
+  test('exercise insights parse status, target, warm-up and recovery', () {
+    final json = fixture('exercise_insights');
+    expectKeys(json, ['exercise_id', 'exercise_name', 'generated_at', 'history_status', 'historical_workouts', 'estimated_1rm_kg', 'next_session', 'warm_up', 'recovery', 'rationale'], 'ExerciseInsightsResponse');
+    expectKeys(json['next_session'] as Map<String, dynamic>, ['target_weight_kg', 'target_reps', 'target_sets', 'projected_1rm_kg'], 'NextSessionTarget');
+    expectKeys(json['warm_up'] as Map<String, dynamic>, ['duration_min', 'focus_muscles', 'exercises'], 'WarmupPlan');
+    expectKeys(json['recovery'] as Map<String, dynamic>, ['readiness', 'energy', 'sleep_quality', 'mood', 'recommendation'], 'ExerciseRecoveryInsight');
+
+    final insights = ExerciseInsights.fromJson(json);
+
+    expect(insights.historyStatus, InsightHistoryStatus.ok);
+    expect(insights.estimated1rmKg, 107.7);
+    expect(insights.nextSession!.targetWeightKg, 87.5);
+    expect(insights.nextSession!.targetSets, 3);
+    expect(insights.nextSession!.projected1rmKg, 110.2);
+    expect(insights.warmUp.drills, hasLength(3));
+    expect(insights.warmUp.drills.first.dose, '2 x 10');
+    expect(insights.recovery.readiness, 'moderate');
+    expect(insights.recovery.isKnown, isTrue);
+  });
+
+  test('exercise insights without history carry no numbers', () {
+    final json = fixture('exercise_insights')
+      ..['history_status'] = 'no_history'
+      ..['historical_workouts'] = 0
+      ..['estimated_1rm_kg'] = null
+      ..['next_session'] = null
+      ..['recovery'] = {'readiness': 'unknown', 'energy': null, 'sleep_quality': null, 'mood': null, 'recommendation': ''};
+
+    final insights = ExerciseInsights.fromJson(json);
+
+    expect(insights.historyStatus, InsightHistoryStatus.noHistory);
+    expect(insights.estimated1rmKg, isNull);
+    expect(insights.nextSession, isNull);
+    expect(insights.recovery.isKnown, isFalse);
+  });
+
+  test('every insight history status the API can send is understood', () {
+    expect(InsightHistoryStatus.parse('no_history'), InsightHistoryStatus.noHistory);
+    expect(InsightHistoryStatus.parse('no_load_history'), InsightHistoryStatus.noLoadHistory);
+    expect(InsightHistoryStatus.parse('limited_history'), InsightHistoryStatus.limitedHistory);
+    expect(InsightHistoryStatus.parse('ok'), InsightHistoryStatus.ok);
   });
 
   test('goal recommendations keep data-driven items first and cautions last', () {

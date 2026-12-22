@@ -54,6 +54,10 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/recommendations',
         builder: (context, state) => const GoalRecommendationsScreen(),
       ),
+      GoRoute(
+        path: '/ai-labs',
+        builder: (context, state) => const AiLabsScreen(),
+      ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {
           return AppShell(navigationShell: navigationShell);
@@ -87,11 +91,11 @@ final routerProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: '/progress',
-                builder: (context, state) => const AiLabsScreen(),
+                builder: (context, state) => const ProgressScreen(),
               ),
             ],
           ),
-           StatefulShellBranch(
+          StatefulShellBranch(
             routes: [
               GoRoute(
                 path: '/profile',

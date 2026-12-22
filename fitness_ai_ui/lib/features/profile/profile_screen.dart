@@ -33,7 +33,7 @@ class ProfileScreen extends ConsumerWidget {
                   const SizedBox(width: 10),
                   const Expanded(
                     child: Text(
-                      'Delete Account',
+                      'Delete account',
                       style: TextStyle(fontWeight: FontWeight.bold, fontSize: 20),
                     ),
                   ),
@@ -45,7 +45,7 @@ class ProfileScreen extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Warning: This action is permanent and removes your signed-in account, profile, workout history, and associated data.',
+                      'This is permanent. Your account, profile, workout history and related data will be removed.',
                       style: theme.textTheme.bodyMedium?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                         height: 1.4,
@@ -69,9 +69,9 @@ class ProfileScreen extends ConsumerWidget {
                               );
                             },
                       icon: const Icon(Icons.download_outlined, size: 18),
-                      label: const Text('Export Workouts First (Optional)'),
+                      label: const Text('Export workouts first (optional)'),
                       style: OutlinedButton.styleFrom(
-                        minimumSize: const Size.fromHeight(44),
+                        minimumSize: const Size.fromHeight(48),
                       ),
                     ),
                     const SizedBox(height: 16),
@@ -183,7 +183,7 @@ class ProfileScreen extends ConsumerWidget {
                             color: theme.colorScheme.onError,
                           ),
                         )
-                      : const Text('Permanently Delete'),
+                      : const Text('Delete permanently'),
                 ),
               ],
             );
@@ -201,24 +201,21 @@ class ProfileScreen extends ConsumerWidget {
     final themeMode = ref.watch(themeModeProvider);
     final profileAsync = ref.watch(profileProvider);
 
-    String displayName = 'Athlete';
-    try {
-      final profileName = profileAsync.valueOrNull?.username;
-      if (profileName != null && profileName.trim().isNotEmpty) {
-        displayName = profileName.trim();
-      } else if (userMetaName != null && userMetaName.trim().isNotEmpty) {
-        displayName = userMetaName.trim();
-      }
-    } catch (_) {
-      displayName = 'Athlete';
-    }
+    // Profile first (fresh after an edit), then session metadata.
+    final displayName = [profileAsync.valueOrNull?.username, userMetaName]
+        .map((name) => name?.trim() ?? '')
+        .firstWhere((name) => name.isNotEmpty, orElse: () => 'Athlete');
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Profile & Settings')),
+      appBar: AppBar(title: const Text('Profile')),
       body: RefreshIndicator(
         onRefresh: () async {
           ref.invalidate(profileProvider);
-          await ref.read(profileProvider.future);
+          try {
+            await ref.read(profileProvider.future);
+          } catch (_) {
+            // Settings stay usable; the header falls back to session details.
+          }
         },
         child: CustomScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
@@ -234,7 +231,7 @@ class ProfileScreen extends ConsumerWidget {
                     borderRadius: BorderRadius.circular(20),
                     fallbackIcon: Icons.person_pin,
                     child: Material(
-                      color: Colors.transparent,
+                      type: MaterialType.transparency,
                       child: InkWell(
                         onTap: () => context.push('/onboarding'),
                         borderRadius: BorderRadius.circular(20),
@@ -242,14 +239,14 @@ class ProfileScreen extends ConsumerWidget {
                           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                           decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(20),
-                            color: Colors.black.withValues(alpha: 0.35),
+                            color: Theme.of(context).colorScheme.scrim.withValues(alpha: 0.4),
                           ),
                           child: Row(
                             children: [
                               CircleAvatar(
                                 radius: 32,
                                 backgroundColor: Theme.of(context).colorScheme.primary,
-                                child: const Icon(Icons.person, size: 36, color: Color(0xFF0B0D12)),
+                                child: Icon(Icons.person, size: 36, color: Theme.of(context).colorScheme.onPrimary),
                               ),
                               const SizedBox(width: 16),
                               Expanded(
@@ -261,7 +258,7 @@ class ProfileScreen extends ConsumerWidget {
                                     Text(
                                       displayName,
                                       style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                                            color: Colors.white,
+                                            color: AppTheme.darkText,
                                             fontWeight: FontWeight.bold,
                                           ),
                                       maxLines: 1,
@@ -272,34 +269,27 @@ class ProfileScreen extends ConsumerWidget {
                                       Text(
                                         email,
                                         style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                              color: Colors.white.withValues(alpha: 0.8),
+                                              color: AppTheme.darkText.withValues(alpha: 0.8),
                                             ),
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
                                       ),
                                     ],
                                     const SizedBox(height: 6),
-                                    Row(
-                                      children: const [
-                                        Icon(Icons.edit, size: 12, color: AppTheme.primaryGold),
-                                        SizedBox(width: 4),
-                                        Text(
-                                          'Tap to edit profile details',
-                                          style: TextStyle(
-                                            fontSize: 11,
+                                    Text(
+                                      'Edit profile',
+                                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
                                             fontWeight: FontWeight.bold,
                                             color: AppTheme.primaryGold,
                                           ),
-                                        ),
-                                      ],
                                     ),
                                   ],
                                 ),
                               ),
                               IconButton(
-                                icon: const Icon(Icons.edit_outlined, color: Colors.white),
+                                icon: const Icon(Icons.edit_outlined, color: AppTheme.darkText),
                                 onPressed: () => context.push('/onboarding'),
-                                tooltip: 'Edit Profile',
+                                tooltip: 'Edit profile',
                               ),
                             ],
                           ),
@@ -314,8 +304,8 @@ class ProfileScreen extends ConsumerWidget {
                   const SizedBox(height: 12),
                   ListTile(
                     leading: const Icon(Icons.flag_outlined),
-                    title: const Text('Update Physique Goal'),
-                    subtitle: const Text('Modify target, split, equipment & constraints'),
+                    title: const Text('Goal & training'),
+                    subtitle: const Text('Goal, schedule, equipment and limits'),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () => context.push('/onboarding'),
                   ),
@@ -324,7 +314,7 @@ class ProfileScreen extends ConsumerWidget {
                     title: const Text('Units'),
                     subtitle: Text(
                       profileAsync.valueOrNull?.unitSystem == 'imperial'
-                          ? 'Imperial (lbs, ft/in)'
+                          ? 'Imperial (lb, ft/in)'
                           : 'Metric (kg, cm)',
                     ),
                     trailing: const Icon(Icons.chevron_right),
@@ -347,8 +337,8 @@ class ProfileScreen extends ConsumerWidget {
                   ),
                   ListTile(
                     leading: const Icon(Icons.download_outlined),
-                    title: const Text('Export Workouts'),
-                    subtitle: const Text('Download history to JSON or CSV'),
+                    title: const Text('Export workouts'),
+                    subtitle: const Text('Download your history as JSON or CSV'),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () {
                       showModalBottomSheet(
@@ -375,9 +365,10 @@ class ProfileScreen extends ConsumerWidget {
                         ref.read(authStateControllerProvider.notifier).setUser(null);
                       },
                       icon: const Icon(Icons.logout),
-                      label: const Text('Sign Out'),
+                      label: const Text('Sign out'),
                       style: OutlinedButton.styleFrom(
                         foregroundColor: Theme.of(context).colorScheme.onSurface,
+                        minimumSize: const Size.fromHeight(48),
                       ),
                     ),
                   ),
@@ -389,9 +380,10 @@ class ProfileScreen extends ConsumerWidget {
                     child: TextButton.icon(
                       onPressed: () => _showDeleteAccountDialog(context, ref),
                       icon: const Icon(Icons.delete_forever_outlined),
-                      label: const Text('Delete Account'),
+                      label: const Text('Delete account'),
                       style: TextButton.styleFrom(
                         foregroundColor: Theme.of(context).colorScheme.error,
+                        minimumSize: const Size.fromHeight(48),
                       ),
                     ),
                   ),

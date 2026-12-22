@@ -6,7 +6,6 @@ import '../features/auth/data/auth_me.dart';
 import 'auth/auth_repository.dart';
 import 'auth/auth_session.dart';
 import 'config/app_config.dart';
-import 'formatting/units.dart';
 import 'network/fitness_api.dart';
 
 final appConfigProvider = Provider<AppConfig>((ref) => AppConfig.fromEnvironment());
@@ -40,31 +39,6 @@ final sharedPreferencesProvider = FutureProvider<SharedPreferences>((ref) {
   return SharedPreferences.getInstance();
 });
 
-class WeightUnitNotifier extends Notifier<WeightUnit> {
-  static const _key = 'weight_unit';
-
-  @override
-  WeightUnit build() {
-    ref.listen(sharedPreferencesProvider, (previous, next) {
-      next.whenData((prefs) {
-        final raw = prefs.getString(_key);
-        if (raw == 'lb') state = WeightUnit.lb;
-      });
-    });
-    return WeightUnit.kg;
-  }
-
-  Future<void> setUnit(WeightUnit unit) async {
-    state = unit;
-    final prefs = await ref.read(sharedPreferencesProvider.future);
-    await prefs.setString(_key, unit == WeightUnit.kg ? 'kg' : 'lb');
-  }
-}
-
-final weightUnitProvider = NotifierProvider<WeightUnitNotifier, WeightUnit>(
-  WeightUnitNotifier.new,
-);
-
 class ThemeModeNotifier extends Notifier<ThemeMode> {
   static const _key = 'theme_mode';
 
@@ -73,8 +47,11 @@ class ThemeModeNotifier extends Notifier<ThemeMode> {
     ref.listen(sharedPreferencesProvider, (previous, next) {
       next.whenData((prefs) {
         final raw = prefs.getString(_key);
-        if (raw == 'dark') state = ThemeMode.dark;
-        else if (raw == 'light') state = ThemeMode.light;
+        if (raw == 'dark') {
+          state = ThemeMode.dark;
+        } else if (raw == 'light') {
+          state = ThemeMode.light;
+        }
       });
     });
     return ThemeMode.system;

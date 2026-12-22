@@ -1,10 +1,7 @@
 import 'package:dio/dio.dart';
 
 import '../../features/auth/data/auth_me.dart';
-import '../../features/exercises/data/exercise.dart';
 import '../../features/history/data/history_dtos.dart';
-import '../../features/progress/data/progress_dtos.dart';
-import '../../features/workout/data/workout_dtos.dart';
 import '../../features/ai_labs/data/training_analysis_dtos.dart';
 import '../../features/profile/data/profile_dtos.dart';
 import '../../features/recommendations/data/recommendation_dtos.dart';
@@ -93,46 +90,6 @@ class FitnessApi {
     return GoalRecommendationsResponse.fromJson(data as Map<String, dynamic>);
   }
 
-  Future<List<Exercise>> listExercises({
-    String? search,
-    String? muscleGroup,
-    String? exerciseType,
-    int limit = 50,
-  }) async {
-    final data = await _get(
-      '/api/v1/exercises',
-      query: {
-        if (search != null && search.isNotEmpty) 'search': search,
-        if (muscleGroup != null && muscleGroup.isNotEmpty) 'muscle_group': muscleGroup,
-        if (exerciseType != null && exerciseType.isNotEmpty) 'exercise_type': exerciseType,
-        'limit': limit,
-      },
-    );
-    return (data as List<dynamic>)
-        .whereType<Map<String, dynamic>>()
-        .map(Exercise.fromJson)
-        .toList();
-  }
-
-  Future<Exercise> getExercise(String id) async {
-    final data = await _get('/api/v1/exercises/$id');
-    return Exercise.fromJson(data as Map<String, dynamic>);
-  }
-
-  Future<Exercise> createExercise(Exercise draft) async {
-    final data = await _post('/api/v1/exercises', draft.toCreateBody());
-    return Exercise.fromJson(data as Map<String, dynamic>);
-  }
-
-  Future<void> deleteExercise(String id) async {
-    await _delete('/api/v1/exercises/$id');
-  }
-
-  Future<WorkoutLogResponse> logWorkout(WorkoutLogRequest request) async {
-    final data = await _post('/api/v1/workout/log', request.toJson(), created: true);
-    return WorkoutLogResponse.fromJson(data as Map<String, dynamic>);
-  }
-
   Future<HistoryPage> history({
     int days = 90,
     String? exercise,
@@ -161,12 +118,6 @@ class FitnessApi {
     await _delete('/api/v1/workout/entries/$entryId');
   }
 
-  Future<ProgressReport> progress({required String exercise, int days = 365}) async {
-    final encoded = Uri.encodeComponent(exercise);
-    final data = await _get('/api/v1/workout/progress/$encoded', query: {'days': days});
-    return ProgressReport.fromJson(data as Map<String, dynamic>);
-  }
-
   // --- Phase 2: Calendar & AI Labs ---
 
   Future<List<dynamic>> getCalendarEvents({int daysAhead = 7, String? startAt, String? endAt}) async {
@@ -178,16 +129,6 @@ class FitnessApi {
 
   Future<dynamic> createCalendarEvent(Map<String, dynamic> event) async {
     return await _post('/api/v1/calendar/events', event);
-  }
-
-  Future<void> syncGoogleCalendar(String accessToken, {String? refreshToken, int daysAhead = 7}) async {
-    // Legacy Google route removed on backend (Direct Supabase calendar_events active)
-    return;
-  }
-
-  Future<dynamic> getAuthConnections() async {
-    // Legacy Google route removed on backend (Direct Supabase calendar_events active)
-    return {'google_calendar': false, 'supabase_calendar': true};
   }
 
   Future<dynamic> getAiInsights(String exerciseId) async {
@@ -256,7 +197,7 @@ class FitnessApi {
     }
   }
 
-  Future<dynamic> _post(String path, Object body, {bool created = false}) async {
+  Future<dynamic> _post(String path, Object body) async {
     try {
       final response = await _dio.post<dynamic>(path, data: body);
       return response.data;

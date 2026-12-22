@@ -4,6 +4,8 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/formatting/icon_utils.dart';
+import '../../../core/formatting/units.dart';
+import '../../profile/application/profile_provider.dart';
 import '../../../theme/app_theme.dart';
 import '../application/training_analysis_provider.dart';
 import '../data/training_analysis_dtos.dart';
@@ -16,6 +18,7 @@ class TrainingAnalysisView extends ConsumerWidget {
     final theme = Theme.of(context);
     final asyncAnalysis = ref.watch(trainingAnalysisProvider);
     final days = ref.watch(trainingAnalysisDaysProvider);
+    final units = ref.watch(unitsProvider);
 
     return RefreshIndicator(
       onRefresh: () async {
@@ -32,29 +35,14 @@ class TrainingAnalysisView extends ConsumerWidget {
                   Expanded(
                     child: SegmentedButton<int>(
                       segments: const [
-                        ButtonSegment(value: 30, label: Text('30d')),
-                        ButtonSegment(value: 90, label: Text('90d')),
-                        ButtonSegment(value: 365, label: Text('1yr')),
+                        ButtonSegment(value: 30, label: Text('30 days')),
+                        ButtonSegment(value: 90, label: Text('90 days')),
+                        ButtonSegment(value: 365, label: Text('1 year')),
                       ],
                       selected: {days},
+                      showSelectedIcon: false,
                       onSelectionChanged: (set) =>
                           ref.read(trainingAnalysisDaysProvider.notifier).state = set.first,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: AppTheme.primaryGold,
-                      borderRadius: BorderRadius.circular(100),
-                    ),
-                    child: const Text(
-                      'AI Analytics',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
-                        color: Color(0xFF0B0D12),
-                      ),
                     ),
                   ),
                 ],
@@ -73,15 +61,15 @@ class TrainingAnalysisView extends ConsumerWidget {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      const Icon(Icons.analytics_outlined, size: 56, color: AppTheme.errorRose),
+                      Icon(Icons.cloud_off, size: 56, color: theme.colorScheme.error),
                       const SizedBox(height: 16),
                       Text(
-                        'Unable to calculate training analytics',
+                        'Couldn\'t load training analytics',
                         style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        'Ensure you have logged workout sessions in this timeframe.',
+                        e.toString(),
                         textAlign: TextAlign.center,
                         style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                       ),
@@ -89,7 +77,7 @@ class TrainingAnalysisView extends ConsumerWidget {
                       FilledButton.icon(
                         onPressed: () => ref.invalidate(trainingAnalysisProvider),
                         icon: const Icon(Icons.refresh),
-                        label: const Text('Retry Analysis'),
+                        label: const Text('Retry'),
                       )
                     ],
                   ),
@@ -128,12 +116,12 @@ class TrainingAnalysisView extends ConsumerWidget {
                               ),
                               const SizedBox(height: 20),
                               Text(
-                                'No Session Data Available',
+                                'No sessions in this range',
                                 style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
                               ),
                               const SizedBox(height: 8),
                               Text(
-                                'Log your training sessions to unlock automated volume tracking, 1RM estimations, and AI insights.',
+                                'Log a workout to see volume, estimated 1RMs and trends here.',
                                 textAlign: TextAlign.center,
                                 style: theme.textTheme.bodyMedium?.copyWith(
                                   color: theme.colorScheme.onSurfaceVariant,
@@ -142,7 +130,7 @@ class TrainingAnalysisView extends ConsumerWidget {
                               const SizedBox(height: 24),
                               FilledButton(
                                 onPressed: () => context.go('/workout'),
-                                child: const Text('Log First Session'),
+                                child: const Text('Log a workout'),
                               ),
                             ],
                           ),
@@ -170,7 +158,7 @@ class TrainingAnalysisView extends ConsumerWidget {
                           const SizedBox(width: 12),
                           Expanded(
                             child: Text(
-                              'Displaying top 200 sessions analyzed for performance optimal rendering.',
+                              'Showing your 200 most recent sessions in this range.',
                               style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSecondaryContainer),
                             ),
                           ),
@@ -195,8 +183,8 @@ class TrainingAnalysisView extends ConsumerWidget {
                         if (data.totalReps > 0) ...[
                           Expanded(
                             child: _StatCard(
-                              title: 'Total Vol',
-                              value: '${(data.totalVolumeKgReps / 1000).toStringAsFixed(1)}k',
+                              title: 'Volume (${units.weightLabel})',
+                              value: units.formatVolume(data.totalVolumeKgReps, withUnit: false),
                               icon: Icons.monitor_weight,
                               color: AppTheme.secondaryAmber,
                             ),
@@ -204,7 +192,7 @@ class TrainingAnalysisView extends ConsumerWidget {
                           const SizedBox(width: 12),
                           Expanded(
                             child: _StatCard(
-                              title: 'Total Reps',
+                              title: 'Reps',
                               value: '${data.totalReps}',
                               icon: Icons.repeat,
                               color: AppTheme.successEmerald,
@@ -220,14 +208,14 @@ class TrainingAnalysisView extends ConsumerWidget {
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
                       child: Text(
-                        'AI Training Recommendations',
+                        'Recommendations',
                         style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
                       ),
                     ),
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 16),
                       child: Text(
-                        'Derived from automated execution analysis across your recent workouts.',
+                        'Rule-based notes from your logged sets in this range.',
                         style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                       ),
                     ),
@@ -265,11 +253,11 @@ class TrainingAnalysisView extends ConsumerWidget {
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
                       child: Text(
-                        'Key Exercise Trends & 1RMs',
+                        'Exercise trends',
                         style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
                       ),
                     ),
-                    ...data.exerciseProgress.map((ex) => _buildProgressCard(theme, ex)),
+                    ...data.exerciseProgress.map((ex) => _buildProgressCard(theme, ex, units)),
                   ],
 
                   // Sessions Timeline
@@ -277,11 +265,11 @@ class TrainingAnalysisView extends ConsumerWidget {
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
                       child: Text(
-                        'Analyzed Workout Sessions',
+                        'Sessions',
                         style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
                       ),
                     ),
-                    ...data.sessions.map((session) => _buildSessionTile(theme, session)),
+                    ...data.sessions.map((session) => _buildSessionTile(theme, session, units)),
                     const SizedBox(height: 48),
                   ],
                 ]),
@@ -293,7 +281,7 @@ class TrainingAnalysisView extends ConsumerWidget {
     );
   }
 
-  Widget _buildProgressCard(ThemeData theme, ExerciseProgressInfo ex) {
+  Widget _buildProgressCard(ThemeData theme, ExerciseProgressInfo ex, Units units) {
     IconData trendIcon = Icons.trending_flat;
     Color trendColor = theme.colorScheme.onSurfaceVariant;
     if (ex.trend == 'up') {
@@ -306,7 +294,7 @@ class TrainingAnalysisView extends ConsumerWidget {
 
     final changeStr = ex.estimated1rmChangePercent != null
         ? '${ex.estimated1rmChangePercent! > 0 ? '+' : ''}${ex.estimated1rmChangePercent!.toStringAsFixed(1)}%'
-        : 'WIP';
+        : 'Needs 2+ sessions';
 
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -333,7 +321,7 @@ class TrainingAnalysisView extends ConsumerWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(ex.exercise, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
-                      Text('${ex.workoutCount} sessions analyzed', style: theme.textTheme.labelSmall),
+                      Text('${ex.workoutCount} ${ex.workoutCount == 1 ? 'session' : 'sessions'}', style: theme.textTheme.labelSmall),
                     ],
                   ),
                 ),
@@ -349,7 +337,7 @@ class TrainingAnalysisView extends ConsumerWidget {
                       const SizedBox(width: 4),
                       Text(
                         changeStr,
-                        style: TextStyle(color: trendColor, fontWeight: FontWeight.bold, fontSize: 12),
+                        style: tabular(theme.textTheme.labelMedium?.copyWith(color: trendColor, fontWeight: FontWeight.bold)),
                       ),
                     ],
                   ),
@@ -363,26 +351,26 @@ class TrainingAnalysisView extends ConsumerWidget {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Latest 1RM', style: theme.textTheme.labelMedium),
-                    Text('${ex.latestEstimated1rmKg.toStringAsFixed(1)} kg', style: const TextStyle(fontWeight: FontWeight.bold)),
+                    Text('Latest est. 1RM', style: theme.textTheme.labelMedium),
+                    Text(units.formatWeight(ex.latestEstimated1rmKg), style: tabular(theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold))),
                   ],
                 ),
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Peak 1RM', style: theme.textTheme.labelMedium),
-                    Text('${ex.bestEstimated1rmKg.toStringAsFixed(1)} kg', style: const TextStyle(fontWeight: FontWeight.bold)),
+                    Text('Best est. 1RM', style: theme.textTheme.labelMedium),
+                    Text(units.formatWeight(ex.bestEstimated1rmKg), style: tabular(theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold))),
                   ],
                 ),
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Vol Delta', style: theme.textTheme.labelMedium),
+                    Text('Volume change', style: theme.textTheme.labelMedium),
                     Text(
                       ex.volumeChangePercent != null
                           ? '${ex.volumeChangePercent! > 0 ? '+' : ''}${ex.volumeChangePercent!.toStringAsFixed(1)}%'
-                          : 'WIP',
-                      style: const TextStyle(fontWeight: FontWeight.bold),
+                          : 'Needs 2+ sessions',
+                      style: tabular(theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.bold)),
                     ),
                   ],
                 ),
@@ -409,13 +397,13 @@ class TrainingAnalysisView extends ConsumerWidget {
     );
   }
 
-  Widget _buildSessionTile(ThemeData theme, TrainingSessionInfo session) {
+  Widget _buildSessionTile(ThemeData theme, TrainingSessionInfo session, Units units) {
     if (session.exerciseCount == 0 || session.entries.isEmpty) {
       return const SizedBox.shrink();
     }
 
-    final date = DateTime.tryParse(session.startedAt) ?? DateTime.now();
-    final formattedDate = DateFormat('MMM d, yyyy • h:mm a').format(date);
+    final date = DateTime.tryParse(session.startedAt);
+    final formattedDate = date == null ? 'Session' : DateFormat('MMM d, yyyy • h:mm a').format(date.toLocal());
 
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
@@ -428,8 +416,8 @@ class TrainingAnalysisView extends ConsumerWidget {
         leading: Icon(Icons.fitness_center, color: theme.colorScheme.primary),
         title: Text(formattedDate, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
         subtitle: Text(
-          '${session.exerciseCount} exercises • ${session.totalReps} reps • ${session.volumeKgReps.toStringAsFixed(0)} kg volume',
-          style: theme.textTheme.bodySmall,
+          '${session.exerciseCount} exercises • ${session.totalReps} reps • ${units.formatVolume(session.volumeKgReps)}',
+          style: tabular(theme.textTheme.bodySmall),
         ),
         children: session.entries.map((entry) {
           return Padding(
@@ -454,16 +442,16 @@ class TrainingAnalysisView extends ConsumerWidget {
                             ),
                           ),
                           Expanded(
-                            child: Text('${s.weightKg} kg x ${s.reps} reps', style: theme.textTheme.bodySmall),
+                            child: Text('${units.formatWeight(s.weightKg)} x ${s.reps}', style: tabular(theme.textTheme.bodySmall)),
                           ),
                           if (s.rpe != null)
                             Expanded(
-                              child: Text('RPE ${s.rpe}', style: theme.textTheme.bodySmall),
+                              child: Text('RPE ${s.rpe}', style: tabular(theme.textTheme.bodySmall)),
                             ),
                           Expanded(
                             child: Text(
-                              '1RM: ${s.estimated1rmKg.toStringAsFixed(1)} kg',
-                              style: theme.textTheme.labelSmall?.copyWith(fontWeight: FontWeight.bold),
+                              'e1RM ${units.formatWeight(s.estimated1rmKg)}',
+                              style: tabular(theme.textTheme.labelSmall?.copyWith(fontWeight: FontWeight.bold)),
                               textAlign: TextAlign.right,
                             ),
                           ),
@@ -507,7 +495,10 @@ class _StatCard extends StatelessWidget {
           children: [
             Icon(icon, color: color, size: 24),
             const SizedBox(height: 6),
-            Text(value, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold, color: color)),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(value, style: tabular(theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold, color: color))),
+            ),
             Text(title, style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
           ],
         ),

@@ -5,7 +5,6 @@ import '../../../core/models/exercise.dart';
 import '../../../core/formatting/icon_utils.dart';
 import '../data/exercise_repository.dart';
 import '../../workout/application/workout_builder_notifier.dart';
-import '../../../theme/app_theme.dart';
 
 // Auto-fetches list of exercises based on current search state
 final exerciseSearchProvider = StateProvider<String>((ref) => '');
@@ -17,7 +16,10 @@ final exerciseListProvider = FutureProvider<List<Exercise>>((ref) async {
 });
 
 class ExercisePickerSheet extends ConsumerStatefulWidget {
-  const ExercisePickerSheet({super.key});
+  const ExercisePickerSheet({super.key, this.onSelected});
+
+  /// Called with the chosen exercise. When null, the exercise is added to the workout being logged.
+  final ValueChanged<Exercise>? onSelected;
 
   @override
   ConsumerState<ExercisePickerSheet> createState() => _ExercisePickerSheetState();
@@ -25,10 +27,13 @@ class ExercisePickerSheet extends ConsumerStatefulWidget {
 
 class _ExercisePickerSheetState extends ConsumerState<ExercisePickerSheet> {
   Timer? _debounce;
+  late final TextEditingController _searchController =
+      TextEditingController(text: ref.read(exerciseSearchProvider));
 
   @override
   void dispose() {
     _debounce?.cancel();
+    _searchController.dispose();
     super.dispose();
   }
 
@@ -68,6 +73,7 @@ class _ExercisePickerSheetState extends ConsumerState<ExercisePickerSheet> {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
             child: TextField(
+              controller: _searchController,
               onChanged: (val) {
                 if (_debounce?.isActive ?? false) _debounce!.cancel();
                 _debounce = Timer(const Duration(milliseconds: 500), () {
@@ -99,9 +105,13 @@ class _ExercisePickerSheetState extends ConsumerState<ExercisePickerSheet> {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      const Icon(Icons.error_outline, size: 48, color: AppTheme.errorRose),
+                      Icon(Icons.cloud_off, size: 48, color: theme.colorScheme.error),
                       const SizedBox(height: 16),
-                      Text(e.toString().replaceAll('Exception: ', ''), textAlign: TextAlign.center, style: theme.textTheme.bodyLarge),
+                      Text(
+                        'Couldn\'t load the exercise library.\n${e.toString().replaceAll('Exception: ', '')}',
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.bodyMedium,
+                      ),
                       const SizedBox(height: 16),
                       FilledButton(
                         onPressed: () => ref.invalidate(exerciseListProvider),
@@ -125,7 +135,7 @@ class _ExercisePickerSheetState extends ConsumerState<ExercisePickerSheet> {
                   );
                 }
                 return ListView.builder(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  padding: EdgeInsets.only(top: 8, bottom: 8 + MediaQuery.paddingOf(context).bottom),
                   itemCount: exercises.length,
                   itemBuilder: (context, index) {
                     final ex = exercises[index];
@@ -141,8 +151,12 @@ class _ExercisePickerSheetState extends ConsumerState<ExercisePickerSheet> {
                       title: Text(ex.name, style: const TextStyle(fontWeight: FontWeight.bold)),
                       subtitle: Text(ex.muscleGroup.toUpperCase(), style: theme.textTheme.labelSmall),
                       onTap: () {
-                        // Add to builder state and close
-                        ref.read(workoutBuilderProvider.notifier).addExercise(ex);
+                        final onSelected = widget.onSelected;
+                        if (onSelected != null) {
+                          onSelected(ex);
+                        } else {
+                          ref.read(workoutBuilderProvider.notifier).addExercise(ex);
+                        }
                         Navigator.pop(context);
                       },
                     );
@@ -157,12 +171,13 @@ class _ExercisePickerSheetState extends ConsumerState<ExercisePickerSheet> {
   }
 }
 
-// Global helper to show the sheet
-void showExercisePicker(BuildContext context) {
+/// Opens the exercise library. Without [onSelected], the pick is added to the workout being logged.
+void showExercisePicker(BuildContext context, {ValueChanged<Exercise>? onSelected}) {
   showModalBottomSheet(
     context: context,
     isScrollControlled: true,
+    useSafeArea: true,
     backgroundColor: Colors.transparent,
-    builder: (ctx) => const ExercisePickerSheet(),
+    builder: (ctx) => ExercisePickerSheet(onSelected: onSelected),
   );
 }

@@ -24,7 +24,8 @@ class ProgressPoint {
 class ProgressTrend {
   final String direction;
   final double slope;
-  final double projectedWeight;
+  /// Null when the server has too little history to project.
+  final double? projectedWeight;
 
   ProgressTrend({
     required this.direction,
@@ -34,9 +35,9 @@ class ProgressTrend {
 
   factory ProgressTrend.fromJson(Map<String, dynamic> json) {
     return ProgressTrend(
-      direction: json['direction']?.toString() ?? 'maintaining',
+      direction: json['direction']?.toString() ?? 'insufficient_data',
       slope: (json['slope'] as num?)?.toDouble() ?? 0.0,
-      projectedWeight: (json['projected_weight'] as num?)?.toDouble() ?? 0.0,
+      projectedWeight: (json['projected_weight'] as num?)?.toDouble(),
     );
   }
 }

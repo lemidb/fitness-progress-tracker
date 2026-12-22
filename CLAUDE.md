@@ -40,12 +40,15 @@ Contract lock (`contracts/`): `fitness_ai/tests/test_contracts.py` snapshots `co
 
 ## Mobile map (`fitness_ai_ui/lib/`)
 - `main.dart` (dotenv + Supabase init) → `app/app.dart` (MaterialApp.router, light/dark/system via `themeModeProvider`)
-- `app/router.dart`: auth redirect; shell tabs `/` dashboard, `/workout`, `/history`, `/progress` (→ AiLabsScreen), `/profile`; plus `/signin`, `/signup`, `/calendar`, `/onboarding`, `/recommendations`
-- `core/providers.dart`: config, auth repo/session, `fitnessApiProvider`, weight unit, theme mode (SharedPreferences)
+- `app/router.dart`: auth redirect; 5 shell tabs (`app/shell_screen.dart`, rail at ≥800dp) `/` dashboard, `/workout`, `/history`, `/progress` (ProgressScreen), `/profile`; pushed routes `/ai-labs` (from Dashboard + Progress app bar), `/calendar`, `/onboarding`, `/recommendations`, `/signin`, `/signup`. The router watches `authStateControllerProvider`, so replacing that user rebuilds the router (resets navigation)
+- `core/providers.dart`: config, auth repo/session, `fitnessApiProvider`, theme mode (SharedPreferences)
+- Units: profile `unit_system` is the only source. `core/formatting/units.dart` (`Units`: kg/lb, cm/ft-in, `formatWeight`/`formatVolume`, `tabular()` for numbers); `unitsProvider` in `features/profile/application/profile_provider.dart`. API values stay kg/cm; convert only at display/input
+- Insights: `features/ai_labs/{data/exercise_insights_dtos,application/exercise_insights_provider,presentation/exercise_insights_card}.dart`, shown on Progress and per entry in Log Workout; renders only what `history_status` allows
+- Theme quirk: filled/outlined buttons default to `Size.fromHeight(54)` (infinite width); give them an explicit `minimumSize` inside a `Row`
 - `core/network/fitness_api.dart`: the only HTTP client (token refresh, `mapDioError` → `AppException` with `statusCode`); repositories use its typed methods or `getJson`/`postJson` · `core/network/api_error_parser.dart`: FastAPI error-body parsing
 - `theme/app_theme.dart`: color tokens + `lightTheme`/`darkTheme` (already wired)
 - `features/<name>/{application,data,presentation}`: auth, onboarding, dashboard, workout, history (+ export sheet), progress, ai_labs, recommendations, calendar, exercises, profile (settings, theme toggle, delete account)
-- tests: `test/features/{ai_labs,profile}/`
+- tests: `test/contracts/` (fixtures), `test/core/` (errors, payload, units), `test/features/{ai_labs,profile,onboarding,layout}/`; layout tests pump screens at 320dp and fail on any overflow
 
 ## Rules
 - Leave Sign In / Sign Up screens (`features/auth/`) alone unless asked.

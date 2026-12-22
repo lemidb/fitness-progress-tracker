@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -6,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../../core/formatting/icon_utils.dart';
+import '../../../core/formatting/units.dart';
 import '../../../core/models/exercise.dart';
 import '../../../theme/app_theme.dart';
 import '../../exercises/presentation/exercise_picker_sheet.dart';
@@ -14,11 +14,6 @@ import '../data/ai_labs_repository.dart';
 import 'training_analysis_view.dart';
 
 final selectedAiExerciseProvider = StateProvider<Exercise?>((ref) => null);
-
-final aiInsightsProvider = FutureProvider.autoDispose.family<dynamic, String>((ref, exerciseId) async {
-  final repo = ref.watch(aiLabsRepositoryProvider);
-  return repo.getInsights(exerciseId);
-});
 
 class AiLabsScreen extends ConsumerStatefulWidget {
   const AiLabsScreen({super.key});
@@ -160,7 +155,7 @@ class _AiLabsScreenState extends ConsumerState<AiLabsScreen> with SingleTickerPr
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('AI Intelligence Labs'),
+        title: const Text('AI Labs'),
         bottom: TabBar(
           controller: _tabController,
           tabs: const [
@@ -195,7 +190,7 @@ class _AiLabsScreenState extends ConsumerState<AiLabsScreen> with SingleTickerPr
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(20),
-                color: Colors.black.withValues(alpha: 0.40),
+                color: theme.colorScheme.scrim.withValues(alpha: 0.45),
               ),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -204,12 +199,12 @@ class _AiLabsScreenState extends ConsumerState<AiLabsScreen> with SingleTickerPr
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(Icons.psychology, size: 28, color: AppTheme.primaryGold),
+                      const Icon(Icons.psychology, size: 28, color: AppTheme.primaryGold),
                       const SizedBox(width: 8),
                       Text(
                         'AI Form Check',
                         style: theme.textTheme.titleMedium?.copyWith(
-                          color: Colors.white,
+                          color: AppTheme.darkText,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
@@ -220,7 +215,7 @@ class _AiLabsScreenState extends ConsumerState<AiLabsScreen> with SingleTickerPr
                     'Upload a clip or a public YouTube link to get AI feedback on your form.',
                     textAlign: TextAlign.center,
                     style: theme.textTheme.bodySmall?.copyWith(
-                      color: Colors.white.withValues(alpha: 0.85),
+                      color: AppTheme.darkText.withValues(alpha: 0.85),
                     ),
                   ),
                 ],
@@ -230,7 +225,7 @@ class _AiLabsScreenState extends ConsumerState<AiLabsScreen> with SingleTickerPr
           const SizedBox(height: 24),
 
           // Step 1: Select Exercise
-          Text('1. Target Exercise', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
+          Text('1. Exercise', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
           const SizedBox(height: 8),
           Card(
             elevation: 0,
@@ -239,17 +234,10 @@ class _AiLabsScreenState extends ConsumerState<AiLabsScreen> with SingleTickerPr
               side: BorderSide(color: theme.colorScheme.outlineVariant),
             ),
             child: InkWell(
-              onTap: () {
-                showModalBottomSheet(
-                  context: context,
-                  isScrollControlled: true,
-                  backgroundColor: theme.colorScheme.surface,
-                  shape: const RoundedRectangleBorder(
-                    borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-                  ),
-                  builder: (ctx) => _AiExercisePicker(),
-                );
-              },
+              onTap: () => showExercisePicker(
+                context,
+                onSelected: (ex) => ref.read(selectedAiExerciseProvider.notifier).state = ex,
+              ),
               borderRadius: BorderRadius.circular(16),
               child: Padding(
                 padding: const EdgeInsets.all(16),
@@ -273,7 +261,7 @@ class _AiLabsScreenState extends ConsumerState<AiLabsScreen> with SingleTickerPr
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            selectedEx?.name ?? 'Choose Exercise to Analyze',
+                            selectedEx?.name ?? 'Choose an exercise',
                             style: theme.textTheme.titleSmall?.copyWith(
                               fontWeight: selectedEx != null ? FontWeight.bold : FontWeight.normal,
                               color: selectedEx != null ? theme.colorScheme.onSurface : theme.colorScheme.onSurfaceVariant,
@@ -296,18 +284,18 @@ class _AiLabsScreenState extends ConsumerState<AiLabsScreen> with SingleTickerPr
           const SizedBox(height: 24),
 
           // Step 2: Select Video Source
-          Text('2. Video Input Source', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
+          Text('2. Video', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
           const SizedBox(height: 12),
           SegmentedButton<bool>(
             segments: const [
               ButtonSegment(
                 value: false,
-                label: Text('Local Video File'),
+                label: Text('Upload'),
                 icon: Icon(Icons.file_upload),
               ),
               ButtonSegment(
                 value: true,
-                label: Text('YouTube URL'),
+                label: Text('YouTube link'),
                 icon: Icon(Icons.link),
               ),
             ],
@@ -353,7 +341,7 @@ class _AiLabsScreenState extends ConsumerState<AiLabsScreen> with SingleTickerPr
                       ),
                       const SizedBox(height: 12),
                       Text(
-                        _selectedVideo != null ? 'Video File Ready' : 'Tap to Upload Workout Video',
+                        _selectedVideo != null ? 'Video ready' : 'Tap to choose a video',
                         style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
                       ),
                       if (_selectedVideo != null) ...[
@@ -386,7 +374,7 @@ class _AiLabsScreenState extends ConsumerState<AiLabsScreen> with SingleTickerPr
                     ),
                   )
                 : const Icon(Icons.analytics),
-            label: Text(_isLoading ? 'Analyzing video...' : 'Analyze Form'),
+            label: Text(_isLoading ? 'Analyzing video…' : 'Analyze form'),
           ),
           const SizedBox(height: 24),
 
@@ -420,7 +408,7 @@ class _AiLabsScreenState extends ConsumerState<AiLabsScreen> with SingleTickerPr
 
           // Clean Post-Analysis Results
           if (_analysisResult != null) ...[
-            Text('Analysis Results', style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
+            Text('Results', style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
             const SizedBox(height: 12),
             _buildCleanAnalysisCard(theme, _analysisResult!),
             const SizedBox(height: 32),
@@ -438,7 +426,7 @@ class _AiLabsScreenState extends ConsumerState<AiLabsScreen> with SingleTickerPr
       scoreNum = data['score'] as num;
     }
 
-    final scoreStr = scoreNum != null ? scoreNum.toStringAsFixed(1) : null;
+    final scoreStr = scoreNum?.toStringAsFixed(1);
 
     final romRaw = data['range_of_motion'] ?? data['rom'];
     final feedbackRaw = data['feedback'] ?? data['coaching_feedback'] ?? data['coaching_tips'] ?? data['tips'];
@@ -479,16 +467,15 @@ class _AiLabsScreenState extends ConsumerState<AiLabsScreen> with SingleTickerPr
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                     decoration: BoxDecoration(
-                      color: AppTheme.primaryGold,
+                      color: theme.colorScheme.primary,
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Text(
                       '$scoreStr / 10',
-                      style: const TextStyle(
-                        fontSize: 20,
+                      style: tabular(theme.textTheme.titleLarge?.copyWith(
                         fontWeight: FontWeight.w900,
-                        color: Color(0xFF0B0D12),
-                      ),
+                        color: theme.colorScheme.onPrimary,
+                      )),
                     ),
                   ),
                 ],
@@ -500,7 +487,7 @@ class _AiLabsScreenState extends ConsumerState<AiLabsScreen> with SingleTickerPr
                   value: (scoreNum ?? 0) / 10,
                   minHeight: 8,
                   backgroundColor: theme.colorScheme.surfaceContainerHighest,
-                  valueColor: const AlwaysStoppedAnimation<Color>(AppTheme.primaryGold),
+                  valueColor: AlwaysStoppedAnimation<Color>(theme.colorScheme.primary),
                 ),
               ),
               const SizedBox(height: 20),
@@ -513,7 +500,7 @@ class _AiLabsScreenState extends ConsumerState<AiLabsScreen> with SingleTickerPr
                 children: [
                   Icon(Icons.accessibility_new, size: 20, color: theme.colorScheme.primary),
                   const SizedBox(width: 8),
-                  Text('Range of Motion (ROM)', style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold)),
+                  Text('Range of motion', style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold)),
                 ],
               ),
               const SizedBox(height: 8),
@@ -536,7 +523,7 @@ class _AiLabsScreenState extends ConsumerState<AiLabsScreen> with SingleTickerPr
               children: [
                 Icon(Icons.tips_and_updates, size: 20, color: AppTheme.secondaryAmber),
                 const SizedBox(width: 8),
-                Text('Coaching Feedback', style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold)),
+                Text('Coaching feedback', style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold)),
               ],
             ),
             const SizedBox(height: 12),
@@ -567,91 +554,6 @@ class _AiLabsScreenState extends ConsumerState<AiLabsScreen> with SingleTickerPr
           ],
         ),
       ),
-    );
-  }
-}
-
-class _AiExercisePicker extends ConsumerStatefulWidget {
-  @override
-  ConsumerState<_AiExercisePicker> createState() => _AiExercisePickerState();
-}
-
-class _AiExercisePickerState extends ConsumerState<_AiExercisePicker> {
-  Timer? _debounce;
-
-  @override
-  void dispose() {
-    _debounce?.cancel();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final exercisesAsync = ref.watch(exerciseListProvider);
-
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.all(16),
-          child: Text('Select Exercise to Analyze', style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
-          child: TextField(
-            onChanged: (val) {
-              if (_debounce?.isActive ?? false) _debounce!.cancel();
-              _debounce = Timer(const Duration(milliseconds: 500), () {
-                ref.read(exerciseSearchProvider.notifier).state = val;
-              });
-            },
-            decoration: InputDecoration(
-              hintText: 'Search exercise library...',
-              prefixIcon: const Icon(Icons.search),
-              filled: true,
-              fillColor: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
-              contentPadding: EdgeInsets.zero,
-            ),
-          ),
-        ),
-        const Divider(),
-        Expanded(
-          child: exercisesAsync.when(
-            loading: () => const Center(child: CircularProgressIndicator()),
-            error: (e, _) => Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Text('Unable to load exercises'),
-                  TextButton(
-                    onPressed: () => ref.invalidate(exerciseListProvider),
-                    child: const Text('Retry'),
-                  )
-                ],
-              ),
-            ),
-            data: (exercises) => ListView.builder(
-              itemCount: exercises.length,
-              itemBuilder: (ctx, i) {
-                final ex = exercises[i];
-                return ListTile(
-                  leading: CircleAvatar(
-                    backgroundColor: theme.colorScheme.primaryContainer,
-                    child: Icon(getIconForExercise(ex.name), color: theme.colorScheme.primary, size: 20),
-                  ),
-                  title: Text(ex.name, style: const TextStyle(fontWeight: FontWeight.bold)),
-                  subtitle: Text(ex.muscleGroup.toUpperCase(), style: theme.textTheme.labelSmall),
-                  onTap: () {
-                    ref.read(selectedAiExerciseProvider.notifier).state = ex;
-                    Navigator.pop(ctx);
-                  },
-                );
-              },
-            ),
-          ),
-        ),
-      ],
     );
   }
 }

@@ -203,7 +203,7 @@ class _CreateEventSheetState extends ConsumerState<CreateEventSheet> {
                       Text('Workout Type', style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold)),
                       const SizedBox(height: 8),
                       DropdownButtonFormField<String>(
-                        value: _selectedType,
+                        initialValue: _selectedType,
                         decoration: const InputDecoration(
                           contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 15),
                         ),

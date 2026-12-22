@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../core/formatting/units.dart';
 import '../../core/models/workout.dart';
 import '../exercises/presentation/exercise_picker_sheet.dart';
 import '../ai_labs/application/training_analysis_provider.dart';
+import '../ai_labs/presentation/exercise_insights_card.dart';
+import '../profile/application/profile_provider.dart';
 import '../history/application/history_provider.dart';
 import '../recommendations/application/recommendations_provider.dart';
 import 'application/workout_builder_notifier.dart';
@@ -19,6 +22,7 @@ class LogWorkoutScreen extends ConsumerWidget {
     final builderState = ref.watch(workoutBuilderProvider);
     final entries = builderState.entries;
     final metadata = builderState.metadata;
+    final units = ref.watch(unitsProvider);
 
     return Scaffold(
       appBar: AppBar(
@@ -59,23 +63,29 @@ class LogWorkoutScreen extends ConsumerWidget {
               padding: const EdgeInsets.only(bottom: 100),
               children: [
                 if (builderState.hasOpenSession) _buildOpenSessionBanner(theme, builderState.savedEntryCount),
-                ...entries.asMap().entries.map((e) => _buildEntryCard(context, ref, theme, e.key, e.value)),
+                ...entries.asMap().entries.map((e) => _buildEntryCard(context, ref, theme, units, e.key, e.value)),
                 const SizedBox(height: 16),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16.0),
                   child: FilledButton.tonalIcon(
                     onPressed: () => showExercisePicker(context),
                     icon: const Icon(Icons.add),
-                    label: const Text('Add Another Exercise'),
-                    style: FilledButton.styleFrom(padding: const EdgeInsets.all(16)),
+                    label: const Text('Add another exercise'),
+                    style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
                   ),
                 ),
                 const SizedBox(height: 32),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                  child: Text('Session Check-in', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
+                  child: Text('How do you feel?', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
                 ),
-                const SizedBox(height: 16),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                  child: Text(
+                    'Optional. Leave any of these unset if you\'d rather not say.',
+                    style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                  ),
+                ),
                 _buildVitalsSlider(context, ref, 'Mood', Icons.sentiment_satisfied, metadata.mood, (val) => ref.read(workoutBuilderProvider.notifier).updateMetadata(mood: val)),
                 _buildVitalsSlider(context, ref, 'Energy', Icons.bolt, metadata.energy, (val) => ref.read(workoutBuilderProvider.notifier).updateMetadata(energy: val)),
                 _buildVitalsSlider(context, ref, 'Sleep', Icons.bedtime, metadata.sleepQuality, (val) => ref.read(workoutBuilderProvider.notifier).updateMetadata(sleepQuality: val)),
@@ -91,138 +101,157 @@ class LogWorkoutScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildEntryCard(BuildContext context, WidgetRef ref, ThemeData theme, int entryIndex, WorkoutEntry entry) {
+  Widget _buildEntryCard(
+    BuildContext context,
+    WidgetRef ref,
+    ThemeData theme,
+    Units units,
+    int entryIndex,
+    WorkoutEntry entry,
+  ) {
+    final notifier = ref.read(workoutBuilderProvider.notifier);
+    final headerStyle = theme.textTheme.labelMedium?.copyWith(
+      fontWeight: FontWeight.bold,
+      color: theme.colorScheme.onSurfaceVariant,
+    );
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      elevation: 2,
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: BorderSide(color: theme.colorScheme.outlineVariant),
+      ),
       child: Padding(
-        padding: const EdgeInsets.all(16.0),
+        padding: const EdgeInsets.fromLTRB(16, 8, 8, 12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Header
             Row(
               children: [
                 Expanded(
                   child: Text(
                     entry.exercise,
-                    style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+                    style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
                   ),
                 ),
                 TextButton.icon(
-                  icon: const Icon(Icons.save, size: 18),
+                  icon: const Icon(Icons.check, size: 18),
                   label: const Text('Save'),
                   onPressed: () => _saveEntries(context, ref, [entry], single: true),
                 ),
                 IconButton(
-                  icon: const Icon(Icons.close, color: AppTheme.errorRose),
-                  onPressed: () => ref.read(workoutBuilderProvider.notifier).removeEntry(entryIndex),
-                )
+                  tooltip: 'Remove exercise',
+                  icon: Icon(Icons.close, color: theme.colorScheme.onSurfaceVariant),
+                  onPressed: () => notifier.removeEntry(entryIndex),
+                ),
               ],
             ),
-            const SizedBox(height: 16),
-            // Sets Table Header
-            Row(
-              children: [
-                const SizedBox(width: 32, child: Text('Set', style: TextStyle(fontWeight: FontWeight.bold))),
-                const Expanded(child: Center(child: Text('KG', style: TextStyle(fontWeight: FontWeight.bold)))),
-                const Expanded(child: Center(child: Text('Reps', style: TextStyle(fontWeight: FontWeight.bold)))),
-                const SizedBox(width: 36), // For delete icon
-              ],
+            if (entry.exerciseId != null) ...[
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: ExerciseInsightsCard(exerciseId: entry.exerciseId!),
+              ),
+              const SizedBox(height: 12),
+            ],
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: Row(
+                children: [
+                  SizedBox(width: 32, child: Text('Set', style: headerStyle)),
+                  Expanded(child: Center(child: Text(units.weightLabel.toUpperCase(), style: headerStyle))),
+                  Expanded(child: Center(child: Text('REPS', style: headerStyle))),
+                ],
+              ),
             ),
-            const Divider(),
-            // Sets Rows
+            const SizedBox(height: 4),
             ...entry.sets.asMap().entries.map((setEntry) {
               final setIndex = setEntry.key;
               final workoutSet = setEntry.value;
-              return Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4.0),
-                child: Row(
-                  children: [
-                    SizedBox(width: 32, child: Text('${setIndex + 1}', style: const TextStyle(fontWeight: FontWeight.bold))),
-                    // Weight
-                    Expanded(
-                      child: Container(
-                        margin: const EdgeInsets.symmetric(horizontal: 4),
-                        decoration: BoxDecoration(color: theme.colorScheme.surfaceContainerHighest, borderRadius: BorderRadius.circular(8)),
-                        child: Row(
-                          children: [
-                            IconButton(
-                              icon: const Icon(Icons.remove, size: 16),
-                              padding: EdgeInsets.zero,
-                              visualDensity: VisualDensity.compact,
-                              constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
-                              onPressed: () => ref.read(workoutBuilderProvider.notifier).updateSet(entryIndex, setIndex, workoutSet.reps, (workoutSet.weightKg - 2.5).clamp(0, 999)),
-                            ),
-                            Expanded(
-                              child: _NumberInputField(
-                                initialValue: workoutSet.weightKg,
-                                isDecimal: true,
-                                onChanged: (val) => ref.read(workoutBuilderProvider.notifier).updateSet(entryIndex, setIndex, workoutSet.reps, val.clamp(0, 999)),
-                              ),
-                            ),
-                            IconButton(
-                              icon: const Icon(Icons.add, size: 16),
-                              padding: EdgeInsets.zero,
-                              visualDensity: VisualDensity.compact,
-                              constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
-                              onPressed: () => ref.read(workoutBuilderProvider.notifier).updateSet(entryIndex, setIndex, workoutSet.reps, workoutSet.weightKg + 2.5),
-                            ),
-                          ],
+              final displayWeight = units.fromKg(workoutSet.weightKg);
+              return Dismissible(
+                key: ValueKey('set-$entryIndex-$setIndex-${entry.sets.length}'),
+                direction: entry.sets.length > 1 ? DismissDirection.endToStart : DismissDirection.none,
+                onDismissed: (_) => notifier.removeSet(entryIndex, setIndex),
+                background: Container(
+                  alignment: Alignment.centerRight,
+                  padding: const EdgeInsets.only(right: 20),
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.errorContainer,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(Icons.delete_outline, color: theme.colorScheme.onErrorContainer),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 4, bottom: 4, right: 8),
+                  child: Row(
+                    children: [
+                      SizedBox(
+                        width: 32,
+                        child: Text('${setIndex + 1}', style: tabular(theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold))),
+                      ),
+                      Expanded(
+                        child: _Stepper(
+                          value: displayWeight,
+                          decimals: 1,
+                          semanticLabel: 'Set ${setIndex + 1} weight in ${units.weightLabel}',
+                          onDecrement: () => notifier.updateSet(
+                            entryIndex, setIndex, workoutSet.reps,
+                            (workoutSet.weightKg - units.weightStepKg).clamp(0, 999).toDouble(),
+                          ),
+                          onIncrement: () => notifier.updateSet(
+                            entryIndex, setIndex, workoutSet.reps,
+                            (workoutSet.weightKg + units.weightStepKg).clamp(0, 999).toDouble(),
+                          ),
+                          onChanged: (val) => notifier.updateSet(
+                            entryIndex, setIndex, workoutSet.reps,
+                            units.toKg(val).clamp(0, 999).toDouble(),
+                          ),
                         ),
                       ),
-                    ),
-                    // Reps
-                    Expanded(
-                      child: Container(
-                        margin: const EdgeInsets.symmetric(horizontal: 4),
-                        decoration: BoxDecoration(color: theme.colorScheme.surfaceContainerHighest, borderRadius: BorderRadius.circular(8)),
-                        child: Row(
-                          children: [
-                            IconButton(
-                              icon: const Icon(Icons.remove, size: 16),
-                              padding: EdgeInsets.zero,
-                              visualDensity: VisualDensity.compact,
-                              constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
-                              onPressed: () => ref.read(workoutBuilderProvider.notifier).updateSet(entryIndex, setIndex, (workoutSet.reps - 1).clamp(0, 999), workoutSet.weightKg),
-                            ),
-                            Expanded(
-                              child: _NumberInputField(
-                                initialValue: workoutSet.reps.toDouble(),
-                                isDecimal: false,
-                                onChanged: (val) => ref.read(workoutBuilderProvider.notifier).updateSet(entryIndex, setIndex, val.toInt().clamp(0, 999), workoutSet.weightKg),
-                              ),
-                            ),
-                            IconButton(
-                              icon: const Icon(Icons.add, size: 16),
-                              padding: EdgeInsets.zero,
-                              visualDensity: VisualDensity.compact,
-                              constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
-                              onPressed: () => ref.read(workoutBuilderProvider.notifier).updateSet(entryIndex, setIndex, workoutSet.reps + 1, workoutSet.weightKg),
-                            ),
-                          ],
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: _Stepper(
+                          value: workoutSet.reps.toDouble(),
+                          decimals: 0,
+                          semanticLabel: 'Set ${setIndex + 1} reps',
+                          onDecrement: () => notifier.updateSet(
+                            entryIndex, setIndex, (workoutSet.reps - 1).clamp(0, 999), workoutSet.weightKg,
+                          ),
+                          onIncrement: () => notifier.updateSet(
+                            entryIndex, setIndex, (workoutSet.reps + 1).clamp(0, 999), workoutSet.weightKg,
+                          ),
+                          onChanged: (val) => notifier.updateSet(
+                            entryIndex, setIndex, val.round().clamp(0, 999), workoutSet.weightKg,
+                          ),
                         ),
                       ),
-                    ),
-                    SizedBox(
-                      width: 36,
-                      child: IconButton(
-                        icon: const Icon(Icons.delete_outline, color: Colors.grey, size: 20),
-                        padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-                        onPressed: () => ref.read(workoutBuilderProvider.notifier).removeSet(entryIndex, setIndex),
-                      ),
-                    )
-                  ],
+                    ],
+                  ),
                 ),
               );
             }),
-            const SizedBox(height: 12),
-            TextButton.icon(
-              onPressed: () => ref.read(workoutBuilderProvider.notifier).addSet(entryIndex),
-              icon: const Icon(Icons.add),
-              label: const Text('Add Set'),
+            const SizedBox(height: 4),
+            Row(
+              children: [
+                TextButton.icon(
+                  onPressed: () => notifier.addSet(entryIndex),
+                  icon: const Icon(Icons.add),
+                  label: const Text('Add set'),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: entry.sets.length > 1
+                      ? Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: Text(
+                            'Swipe a set left to remove it',
+                            textAlign: TextAlign.end,
+                            style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                          ),
+                        )
+                      : const SizedBox.shrink(),
+                ),
+              ],
             ),
           ],
         ),
@@ -253,7 +282,7 @@ class LogWorkoutScreen extends ConsumerWidget {
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(24),
                   border: Border.all(color: theme.colorScheme.primary, width: 2),
-                  color: Colors.black.withValues(alpha: 0.35),
+                  color: theme.colorScheme.scrim.withValues(alpha: 0.4),
                 ),
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -262,18 +291,18 @@ class LogWorkoutScreen extends ConsumerWidget {
                     Container(
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(color: theme.colorScheme.primary, shape: BoxShape.circle),
-                      child: const Icon(Icons.add_task, size: 36, color: Color(0xFF0B0D12)),
+                      child: Icon(Icons.add_task, size: 36, color: theme.colorScheme.onPrimary),
                     ),
                     const SizedBox(height: 16),
                     Text(
-                      'Start Your Workout',
-                      style: theme.textTheme.headlineSmall?.copyWith(color: Colors.white, fontWeight: FontWeight.bold),
+                      'Start your workout',
+                      style: theme.textTheme.headlineSmall?.copyWith(color: AppTheme.darkText, fontWeight: FontWeight.bold),
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      'Tap to search the library and add your first exercise.',
+                      'Tap to pick your first exercise from the library.',
                       textAlign: TextAlign.center,
-                      style: theme.textTheme.bodyMedium?.copyWith(color: Colors.white.withValues(alpha: 0.8)),
+                      style: theme.textTheme.bodyMedium?.copyWith(color: AppTheme.darkText.withValues(alpha: 0.85)),
                     ),
                   ],
                 ),
@@ -314,7 +343,7 @@ class LogWorkoutScreen extends ConsumerWidget {
       );
     } catch (e) {
       messenger.showSnackBar(
-        SnackBar(content: Text('Could not save: $e'), backgroundColor: AppTheme.errorRose),
+        SnackBar(content: Text('Couldn\'t save. $e'), backgroundColor: AppTheme.errorRose),
       );
     }
   }
@@ -364,8 +393,8 @@ class LogWorkoutScreen extends ConsumerWidget {
               Text(title, style: theme.textTheme.titleSmall),
               const Spacer(),
               Text(
-                recorded ? '$value / 10' : 'Not recorded',
-                style: theme.textTheme.labelLarge?.copyWith(
+                recorded ? '$value / 10' : 'Not set',
+                style: tabular(theme.textTheme.labelLarge).copyWith(
                   fontWeight: FontWeight.bold,
                   color: recorded ? theme.colorScheme.primary : theme.colorScheme.onSurfaceVariant,
                 ),
@@ -374,6 +403,7 @@ class LogWorkoutScreen extends ConsumerWidget {
           ),
           Slider(
             value: (value ?? 5).toDouble(),
+            label: '${value ?? 5}',
             min: 1,
             max: 10,
             divisions: 9,
@@ -393,44 +423,83 @@ void refreshAfterWorkoutSaved(WidgetRef ref) {
   ref.invalidate(goalRecommendationsProvider);
 }
 
-class _NumberInputField extends StatefulWidget {
-  final double initialValue;
-  final ValueChanged<double> onChanged;
-  final bool isDecimal;
-
-  const _NumberInputField({
-    required this.initialValue,
+/// A number with -/+ buttons (48dp tall) and an editable value in the middle.
+class _Stepper extends StatelessWidget {
+  const _Stepper({
+    required this.value,
+    required this.decimals,
+    required this.semanticLabel,
+    required this.onDecrement,
+    required this.onIncrement,
     required this.onChanged,
-    this.isDecimal = false,
   });
+
+  final double value;
+  final int decimals;
+  final String semanticLabel;
+  final VoidCallback onDecrement;
+  final VoidCallback onIncrement;
+  final ValueChanged<double> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    const buttonConstraints = BoxConstraints(minWidth: 36, minHeight: 48);
+    return Container(
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: [
+          IconButton(
+            tooltip: 'Decrease',
+            icon: const Icon(Icons.remove, size: 18),
+            padding: EdgeInsets.zero,
+            constraints: buttonConstraints,
+            onPressed: onDecrement,
+          ),
+          Expanded(
+            child: Semantics(
+              label: semanticLabel,
+              child: _NumberInputField(value: value, decimals: decimals, onChanged: onChanged),
+            ),
+          ),
+          IconButton(
+            tooltip: 'Increase',
+            icon: const Icon(Icons.add, size: 18),
+            padding: EdgeInsets.zero,
+            constraints: buttonConstraints,
+            onPressed: onIncrement,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _NumberInputField extends StatefulWidget {
+  const _NumberInputField({required this.value, required this.decimals, required this.onChanged});
+
+  final double value;
+  final int decimals;
+  final ValueChanged<double> onChanged;
 
   @override
   State<_NumberInputField> createState() => _NumberInputFieldState();
 }
 
 class _NumberInputFieldState extends State<_NumberInputField> {
-  late TextEditingController _controller;
+  late final TextEditingController _controller = TextEditingController(text: _format(widget.value));
 
-  @override
-  void initState() {
-    super.initState();
-    _controller = TextEditingController(
-      text: widget.isDecimal 
-        ? widget.initialValue.toString() 
-        : widget.initialValue.toInt().toString(),
-    );
-  }
+  String _format(double value) => Units.trimNumber(value, decimals: widget.decimals);
 
   @override
   void didUpdateWidget(covariant _NumberInputField oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.initialValue != widget.initialValue) {
-      final newText = widget.isDecimal 
-        ? widget.initialValue.toString() 
-        : widget.initialValue.toInt().toString();
-      if (_controller.text != newText) {
-        _controller.text = newText;
-      }
+    final text = _format(widget.value);
+    if (oldWidget.value != widget.value && _controller.text != text) {
+      _controller.text = text;
     }
   }
 
@@ -440,31 +509,41 @@ class _NumberInputFieldState extends State<_NumberInputField> {
     super.dispose();
   }
 
+  void _commit() {
+    final number = double.tryParse(_controller.text);
+    if (number == null) {
+      _controller.text = _format(widget.value);
+      return;
+    }
+    widget.onChanged(number);
+  }
+
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return TextField(
       controller: _controller,
-      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      keyboardType: TextInputType.numberWithOptions(decimal: widget.decimals > 0),
       textAlign: TextAlign.center,
-      style: const TextStyle(fontWeight: FontWeight.bold),
+      style: tabular(theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold)),
       decoration: const InputDecoration(
         border: InputBorder.none,
+        enabledBorder: InputBorder.none,
+        focusedBorder: InputBorder.none,
+        filled: false,
         isDense: true,
-        contentPadding: EdgeInsets.symmetric(vertical: 8, horizontal: 0),
+        contentPadding: EdgeInsets.symmetric(vertical: 12),
       ),
       inputFormatters: [
-        FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d*')),
+        widget.decimals > 0
+            ? FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d*'))
+            : FilteringTextInputFormatter.digitsOnly,
       ],
-      onSubmitted: (val) {
-        final number = double.tryParse(val) ?? 0;
-        widget.onChanged(number);
-      },
+      onSubmitted: (_) => _commit(),
       onTapOutside: (_) {
-        final number = double.tryParse(_controller.text) ?? 0;
-        widget.onChanged(number);
+        _commit();
         FocusManager.instance.primaryFocus?.unfocus();
       },
     );
   }
 }
-

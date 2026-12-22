@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/auth/auth_state.dart';
+import '../../../core/auth/session_refresh.dart';
+import '../../../core/formatting/units.dart';
 import '../../../theme/app_theme.dart';
 import '../../profile/application/profile_provider.dart';
 import '../../profile/data/profile_dtos.dart';
@@ -35,6 +37,24 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   final _weightController = TextEditingController();
   final _avoidExercisesController = TextEditingController();
   final _injuryNotesController = TextEditingController();
+
+  /// What [_populateControllers] last wrote, and the exact stored values behind it.
+  /// If the user leaves those fields untouched, the stored cm/kg are kept as-is so
+  /// a display round-trip (e.g. 178 cm -> 5 ft 10 in -> 177.8 cm) never drifts them.
+  String _populatedHeightText = '';
+  String _populatedWeightText = '';
+  double? _populatedHeightCm;
+  double? _populatedWeightKg;
+
+  static const _sessionLengths = [30, 45, 60, 90, 120];
+
+  static const _trainingStyles = {
+    'full_body': 'Full body',
+    'upper_lower': 'Upper / lower',
+    'push_pull_legs': 'Push / pull / legs',
+    'circuit': 'Circuit / HIIT',
+    'other': 'Other / custom',
+  };
 
   @override
   void initState() {
@@ -90,57 +110,54 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     _injuryNotesController.text = profile.injuryNotes ?? '';
     _avoidExercisesController.text = profile.avoidExercises.join(', ');
 
-    if (profile.unitSystem == 'imperial') {
-      if (profile.heightCm != null) {
-        final totalInches = profile.heightCm! / 2.54;
-        _heightFtController.text = (totalInches / 12).floor().toString();
-        _heightInController.text = (totalInches % 12).round().toString();
-      } else {
-        _heightFtController.clear();
-        _heightInController.clear();
-      }
-      if (profile.bodyweightKg != null) {
-        final lbs = profile.bodyweightKg! / 0.45359237;
-        _weightController.text = lbs.toStringAsFixed(1);
-      } else {
-        _weightController.clear();
-      }
+    final units = Units(UnitSystem.parse(profile.unitSystem));
+    final heightCm = profile.heightCm;
+    final weightKg = profile.bodyweightKg;
+    if (units.isImperial) {
+      final ftIn = heightCm == null ? null : Units.cmToFeetInches(heightCm);
+      _heightFtController.text = ftIn?.feet.toString() ?? '';
+      _heightInController.text = ftIn?.inches.toString() ?? '';
       _heightController.clear();
     } else {
-      _heightController.text = profile.heightCm?.toStringAsFixed(1) ?? '';
-      _weightController.text = profile.bodyweightKg?.toStringAsFixed(1) ?? '';
+      _heightController.text = heightCm == null ? '' : Units.trimNumber(heightCm);
       _heightFtController.clear();
       _heightInController.clear();
     }
+    _weightController.text = weightKg == null ? '' : units.weightInput(weightKg);
+
+    _populatedHeightText = _heightText();
+    _populatedWeightText = _weightController.text.trim();
+    _populatedHeightCm = heightCm;
+    _populatedWeightKg = weightKg;
   }
+
+  String _heightText() =>
+      '${_heightController.text.trim()}|${_heightFtController.text.trim()}|${_heightInController.text.trim()}';
 
   void _syncInputsToDraft() {
     if (_draftProfile == null) return;
 
-    final nameText = _usernameController.text.trim();
     final age = int.tryParse(_ageController.text.trim());
+    final units = Units(UnitSystem.parse(_draftProfile!.unitSystem));
     double? heightCm;
     double? bodyweightKg;
 
-    if (_draftProfile!.unitSystem == 'imperial') {
-      final ft = double.tryParse(_heightFtController.text.trim()) ?? 0;
+    if (_heightText() == _populatedHeightText) {
+      heightCm = _populatedHeightCm;
+    } else if (units.isImperial) {
+      final ft = int.tryParse(_heightFtController.text.trim()) ?? 0;
       final inch = double.tryParse(_heightInController.text.trim()) ?? 0;
-      if (ft > 0 || inch > 0) {
-        heightCm = (ft * 12 + inch) * 2.54;
-      }
-      final lbs = double.tryParse(_weightController.text.trim());
-      if (lbs != null && lbs > 0) {
-        bodyweightKg = lbs * 0.45359237;
-      }
+      if (ft > 0 || inch > 0) heightCm = Units.feetInchesToCm(ft, inch);
     } else {
       final cm = double.tryParse(_heightController.text.trim());
-      if (cm != null && cm > 0) {
-        heightCm = cm;
-      }
-      final kg = double.tryParse(_weightController.text.trim());
-      if (kg != null && kg > 0) {
-        bodyweightKg = kg;
-      }
+      if (cm != null && cm > 0) heightCm = cm;
+    }
+
+    if (_weightController.text.trim() == _populatedWeightText) {
+      bodyweightKg = _populatedWeightKg;
+    } else {
+      final value = double.tryParse(_weightController.text.trim());
+      if (value != null && value > 0) bodyweightKg = units.toKg(value);
     }
 
     final avoidExList = _avoidExercisesController.text
@@ -171,7 +188,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     if (step == 0) { // Primary Goal & Identity
       final name = _draftProfile?.username;
       if (name != null && (name.length < 2 || name.length > 50)) {
-        setState(() => _validationError = 'Display Name / Username must be between 2 and 50 characters.');
+        setState(() => _validationError = 'Username must be 2 to 50 characters.');
         return false;
       }
     }
@@ -180,7 +197,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       if (_ageController.text.trim().isNotEmpty) {
         final age = int.tryParse(_ageController.text.trim());
         if (age == null || age < 13 || age > 120) {
-          setState(() => _validationError = 'Please enter a valid age (13 - 120).');
+          setState(() => _validationError = 'Enter an age between 13 and 120.');
           return false;
         }
       }
@@ -188,7 +205,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         if (_weightController.text.trim().isNotEmpty) {
           final lbs = double.tryParse(_weightController.text.trim());
           if (lbs == null || lbs < 44 || lbs > 660) {
-            setState(() => _validationError = 'Please enter a valid weight in lbs (44 - 660).');
+            setState(() => _validationError = 'Enter a bodyweight between 44 and 660 lb.');
             return false;
           }
         }
@@ -196,7 +213,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         if (_weightController.text.trim().isNotEmpty) {
           final kg = double.tryParse(_weightController.text.trim());
           if (kg == null || kg < 20 || kg > 300) {
-            setState(() => _validationError = 'Please enter a valid weight in kg (20 - 300).');
+            setState(() => _validationError = 'Enter a bodyweight between 20 and 300 kg.');
             return false;
           }
         }
@@ -323,6 +340,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     try {
       final repo = ref.read(profileRepositoryProvider);
       await repo.updateProfileChanges(changes);
+      if (changes.containsKey('username')) {
+        await refreshAuthUser(ref);
+      }
 
       ref.invalidate(profileProvider);
       ref.invalidate(goalRecommendationsProvider);
@@ -333,7 +353,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Profile & AI Training Plan Updated!'),
+            content: Text('Profile saved. Your plan is updated.'),
             backgroundColor: AppTheme.successEmerald,
           ),
         );
@@ -344,7 +364,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         setState(() => _validationError = e.toString().replaceAll('Exception: ', ''));
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Failed to save profile: $e'),
+            content: Text('Couldn\'t save your profile. $e'),
             backgroundColor: AppTheme.errorRose,
           ),
         );
@@ -389,18 +409,18 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     }
 
     final stepTitles = [
-      'Primary Goal & Identity',
-      'Body Metrics',
-      'Training Profile',
-      'Equipment & Constraints',
-      'Review & Confirm',
+      'Goal',
+      'Body',
+      'Training',
+      'Equipment',
+      'Review',
     ];
 
     return Scaffold(
       appBar: AppBar(
         elevation: 0,
         title: Text(
-          'Step ${_currentPage + 1} of 5: ${stepTitles[_currentPage]}',
+          'Step ${_currentPage + 1} of 5 · ${stepTitles[_currentPage]}',
           style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
         ),
         centerTitle: true,
@@ -582,27 +602,22 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         ),
         const SizedBox(height: 24),
 
-        Center(
+        SizedBox(
+          width: double.infinity,
           child: SegmentedButton<String>(
             segments: const [
-              ButtonSegment(
-                value: 'metric',
-                label: Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 12),
-                  child: Text('Metric (kg / cm)'),
-                ),
-              ),
-              ButtonSegment(
-                value: 'imperial',
-                label: Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 12),
-                  child: Text('Imperial (lbs / in)'),
-                ),
-              ),
+              ButtonSegment(value: 'metric', label: Text('kg · cm')),
+              ButtonSegment(value: 'imperial', label: Text('lb · ft/in')),
             ],
             selected: {_draftProfile!.unitSystem},
+            showSelectedIcon: false,
             onSelectionChanged: (set) => _switchUnitSystem(set.first),
           ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          'Used for every weight and height in the app.',
+          style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
         ),
         const SizedBox(height: 28),
 
@@ -631,14 +646,14 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                   Text('Sex', style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold)),
                   const SizedBox(height: 8),
                   DropdownButtonFormField<String>(
-                    value: (_draftProfile!.biologicalSex == 'male' || _draftProfile!.biologicalSex == 'female')
+                    initialValue: (_draftProfile!.biologicalSex == 'male' || _draftProfile!.biologicalSex == 'female')
                         ? _draftProfile!.biologicalSex
                         : null,
                     isExpanded: true,
                     decoration: const InputDecoration(
                       contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 15),
                     ),
-                    hint: const Text('Select Sex', overflow: TextOverflow.ellipsis),
+                    hint: const Text('Select', overflow: TextOverflow.ellipsis),
                     items: const [
                       DropdownMenuItem(value: 'male', child: Text('Male', overflow: TextOverflow.ellipsis)),
                       DropdownMenuItem(value: 'female', child: Text('Female', overflow: TextOverflow.ellipsis)),
@@ -678,7 +693,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           TextField(
             controller: _heightController,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: const InputDecoration(suffixText: 'cm', hintText: 'e.g. 178.0'),
+            decoration: const InputDecoration(suffixText: 'cm', hintText: 'e.g. 178'),
           ),
 
         const SizedBox(height: 24),
@@ -689,8 +704,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           controller: _weightController,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           decoration: InputDecoration(
-            suffixText: isImperial ? 'lbs' : 'kg',
-            hintText: isImperial ? 'e.g. 175.0' : 'e.g. 80.0',
+            suffixText: isImperial ? 'lb' : 'kg',
+            hintText: isImperial ? 'e.g. 175' : 'e.g. 80',
           ),
         ),
       ],
@@ -743,33 +758,50 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text('Weekly Training Days', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
-            Container(
+            Expanded(
+              child: Text(
+                'Training days per week',
+                style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+              ),
+            ),
+            const SizedBox(width: 8),
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
               decoration: BoxDecoration(
-                color: theme.colorScheme.primary,
+                color: _draftProfile!.weeklyTrainingDays == null
+                    ? theme.colorScheme.surfaceContainerHighest
+                    : theme.colorScheme.primary,
                 borderRadius: BorderRadius.circular(100),
               ),
               child: Text(
-                '${_draftProfile!.weeklyTrainingDays ?? 3} Days / Week',
-                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Color(0xFF0B0D12)),
+                _draftProfile!.weeklyTrainingDays == null
+                    ? 'Not set'
+                    : '${_draftProfile!.weeklyTrainingDays} / week',
+                style: tabular(theme.textTheme.labelMedium?.copyWith(
+                  fontWeight: FontWeight.bold,
+                  color: _draftProfile!.weeklyTrainingDays == null
+                      ? theme.colorScheme.onSurfaceVariant
+                      : theme.colorScheme.onPrimary,
+                )),
               ),
             ),
           ],
         ),
         const SizedBox(height: 16),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
           children: List.generate(7, (index) {
             final day = index + 1;
-            final isSelected = (_draftProfile!.weeklyTrainingDays ?? 3) == day;
+            final isSelected = _draftProfile!.weeklyTrainingDays == day;
             return InkWell(
               onTap: () => setState(() => _draftProfile = _draftProfile!.copyWith(weeklyTrainingDays: day)),
-              borderRadius: BorderRadius.circular(100),
+              customBorder: const CircleBorder(),
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 200),
-                width: 42,
-                height: 42,
+                width: 44,
+                height: 44,
+                margin: const EdgeInsets.all(2),
                 decoration: BoxDecoration(
                   color: isSelected ? theme.colorScheme.primary : theme.colorScheme.surfaceContainerHighest,
                   shape: BoxShape.circle,
@@ -784,7 +816,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                   style: TextStyle(
                     fontWeight: FontWeight.bold,
                     fontSize: 15,
-                    color: isSelected ? const Color(0xFF0B0D12) : theme.colorScheme.onSurface,
+                    color: isSelected ? theme.colorScheme.onPrimary : theme.colorScheme.onSurface,
                   ),
                 ),
               ),
@@ -793,38 +825,45 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         ),
         const SizedBox(height: 32),
 
-        Text('Session Duration', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
+        Text('Session length', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
         const SizedBox(height: 8),
         DropdownButtonFormField<int>(
-          value: _draftProfile!.sessionDurationMin ?? 60,
+          // A stored length outside the presets (e.g. 75) is offered as its own option
+          // instead of crashing the dropdown; unset stays unset until chosen.
+          initialValue: _draftProfile!.sessionDurationMin,
+          isExpanded: true,
+          hint: const Text('Not set'),
           decoration: const InputDecoration(
             contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 15),
           ),
-          items: const [
-            DropdownMenuItem(value: 30, child: Text('30 Minutes (Express)')),
-            DropdownMenuItem(value: 45, child: Text('45 Minutes')),
-            DropdownMenuItem(value: 60, child: Text('60 Minutes (Standard)')),
-            DropdownMenuItem(value: 90, child: Text('90 Minutes')),
-            DropdownMenuItem(value: 120, child: Text('120+ Minutes')),
+          items: [
+            for (final minutes in {
+              ..._sessionLengths,
+              if (_draftProfile!.sessionDurationMin != null) _draftProfile!.sessionDurationMin!,
+            }.toList()
+              ..sort())
+              DropdownMenuItem(value: minutes, child: Text(minutes >= 120 ? '$minutes+ min' : '$minutes min')),
           ],
           onChanged: (val) => setState(() => _draftProfile = _draftProfile!.copyWith(sessionDurationMin: val)),
         ),
         const SizedBox(height: 24),
 
-        Text('Preferred Split / Style', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
+        Text('Training split', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
         const SizedBox(height: 8),
         DropdownButtonFormField<String>(
-          value: _draftProfile!.trainingStyle,
-          hint: const Text('Select training style'),
+          // An unknown stored style would crash the dropdown; show it as unset instead.
+          initialValue: _trainingStyles.containsKey(_draftProfile!.trainingStyle) ? _draftProfile!.trainingStyle : null,
+          isExpanded: true,
+          hint: const Text('Not set'),
           decoration: const InputDecoration(
             contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 15),
           ),
-          items: const [
-            DropdownMenuItem(value: 'full_body', child: Text('Full Body')),
-            DropdownMenuItem(value: 'upper_lower', child: Text('Upper / Lower Split')),
-            DropdownMenuItem(value: 'push_pull_legs', child: Text('Push / Pull / Legs (PPL)')),
-            DropdownMenuItem(value: 'circuit', child: Text('Circuit / HIIT')),
-            DropdownMenuItem(value: 'other', child: Text('Other / Customized')),
+          items: [
+            for (final style in _trainingStyles.entries)
+              DropdownMenuItem(
+                value: style.key,
+                child: Text(style.value, maxLines: 1, overflow: TextOverflow.ellipsis),
+              ),
           ],
           onChanged: (val) => setState(() => _draftProfile = _draftProfile!.copyWith(trainingStyle: val)),
         ),
@@ -860,7 +899,11 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               onSelected: (selected) {
                 setState(() {
                   final list = List<String>.from(_draftProfile!.availableEquipment);
-                  if (selected) list.add(eq); else list.remove(eq);
+                  if (selected) {
+                    list.add(eq);
+                  } else {
+                    list.remove(eq);
+                  }
                   _draftProfile = _draftProfile!.copyWith(availableEquipment: list);
                 });
               },
@@ -882,7 +925,11 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               onSelected: (selected) {
                 setState(() {
                   final list = List<String>.from(_draftProfile!.preferredMuscleGroups);
-                  if (selected) list.add(mg); else list.remove(mg);
+                  if (selected) {
+                    list.add(mg);
+                  } else {
+                    list.remove(mg);
+                  }
                   _draftProfile = _draftProfile!.copyWith(preferredMuscleGroups: list);
                 });
               },
@@ -906,7 +953,11 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               onSelected: (selected) {
                 setState(() {
                   final list = List<String>.from(_draftProfile!.avoidMuscleGroups);
-                  if (selected) list.add(mg); else list.remove(mg);
+                  if (selected) {
+                    list.add(mg);
+                  } else {
+                    list.remove(mg);
+                  }
                   _draftProfile = _draftProfile!.copyWith(avoidMuscleGroups: list);
                 });
               },
@@ -956,8 +1007,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           title: 'Goal & Objective',
           onEdit: () => _pageController.animateToPage(0, duration: const Duration(milliseconds: 300), curve: Curves.easeInOut),
           children: [
-            _SummaryRow('Display Name', _draftProfile!.username ?? 'Not Set'),
-            _SummaryRow('Primary Goal', _draftProfile!.goal?.toUpperCase() ?? 'Not Set'),
+            _SummaryRow('Display Name', _draftProfile!.username ?? 'Not set'),
+            _SummaryRow('Primary Goal', _draftProfile!.goal?.toUpperCase() ?? 'Not set'),
           ],
         ),
         const SizedBox(height: 16),
@@ -966,23 +1017,23 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           onEdit: () => _pageController.animateToPage(1, duration: const Duration(milliseconds: 300), curve: Curves.easeInOut),
           children: [
             _SummaryRow('Unit System', _draftProfile!.unitSystem.toUpperCase()),
-            _SummaryRow('Age', _draftProfile!.age != null ? '${_draftProfile!.age} yrs' : 'Not Set'),
-            _SummaryRow('Sex', _draftProfile!.biologicalSex?.toUpperCase() ?? 'Not Set'),
+            _SummaryRow('Age', _draftProfile!.age != null ? '${_draftProfile!.age} yrs' : 'Not set'),
+            _SummaryRow('Sex', _draftProfile!.biologicalSex?.toUpperCase() ?? 'Not set'),
             _SummaryRow(
               'Height',
               _draftProfile!.heightCm != null
                   ? (_draftProfile!.unitSystem == 'imperial'
-                      ? '${((_draftProfile!.heightCm! / 2.54) / 12).floor()}\' ${((_draftProfile!.heightCm! / 2.54) % 12).round()}" (${_draftProfile!.heightCm!.toStringAsFixed(1)} cm)'
-                      : '${_draftProfile!.heightCm!.toStringAsFixed(1)} cm')
-                  : 'Not Set',
+                      ? const Units(UnitSystem.imperial).formatHeight(_draftProfile!.heightCm!)
+                      : const Units.metric().formatHeight(_draftProfile!.heightCm!))
+                  : 'Not set',
             ),
             _SummaryRow(
               'Bodyweight',
               _draftProfile!.bodyweightKg != null
                   ? (_draftProfile!.unitSystem == 'imperial'
-                      ? '${(_draftProfile!.bodyweightKg! / 0.45359237).toStringAsFixed(1)} lbs (${_draftProfile!.bodyweightKg!.toStringAsFixed(1)} kg)'
-                      : '${_draftProfile!.bodyweightKg!.toStringAsFixed(1)} kg')
-                  : 'Not Set',
+                      ? const Units(UnitSystem.imperial).formatWeight(_draftProfile!.bodyweightKg!)
+                      : const Units.metric().formatWeight(_draftProfile!.bodyweightKg!))
+                  : 'Not set',
             ),
           ],
         ),
@@ -991,10 +1042,16 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           title: 'Schedule & Split',
           onEdit: () => _pageController.animateToPage(2, duration: const Duration(milliseconds: 300), curve: Curves.easeInOut),
           children: [
-            _SummaryRow('Level', _draftProfile!.experienceLevel?.toUpperCase() ?? 'Not Set'),
-            _SummaryRow('Days / Week', '${_draftProfile!.weeklyTrainingDays ?? 3} Days'),
-            _SummaryRow('Duration', '${_draftProfile!.sessionDurationMin ?? 60} Minutes'),
-            _SummaryRow('Training Style', _draftProfile!.trainingStyle?.toUpperCase() ?? 'Not Set'),
+            _SummaryRow('Level', _draftProfile!.experienceLevel?.toUpperCase() ?? 'Not set'),
+            _SummaryRow(
+              'Days per week',
+              _draftProfile!.weeklyTrainingDays == null ? 'Not set' : '${_draftProfile!.weeklyTrainingDays}',
+            ),
+            _SummaryRow(
+              'Session length',
+              _draftProfile!.sessionDurationMin == null ? 'Not set' : '${_draftProfile!.sessionDurationMin} min',
+            ),
+            _SummaryRow('Training Style', _draftProfile!.trainingStyle?.toUpperCase() ?? 'Not set'),
           ],
         ),
         const SizedBox(height: 16),
@@ -1059,7 +1116,7 @@ class _GoalCard extends StatelessWidget {
               ),
               child: Icon(
                 icon,
-                color: isSelected ? const Color(0xFF0B0D12) : theme.colorScheme.onSurfaceVariant,
+                color: isSelected ? theme.colorScheme.onPrimary : theme.colorScheme.onSurfaceVariant,
               ),
             ),
             const SizedBox(width: 16),
@@ -1130,7 +1187,7 @@ class _NoWrapPillSelect extends StatelessWidget {
           style: TextStyle(
             fontWeight: FontWeight.bold,
             fontSize: 13,
-            color: isSelected ? const Color(0xFF0B0D12) : theme.colorScheme.onSurface,
+            color: isSelected ? theme.colorScheme.onPrimary : theme.colorScheme.onSurface,
           ),
         ),
       ),
@@ -1166,9 +1223,13 @@ class _SummaryCard extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  title,
-                  style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                Expanded(
+                  child: Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                  ),
                 ),
                 TextButton(
                   onPressed: onEdit,

@@ -7,22 +7,13 @@ class ProfileRepository {
   final Ref ref;
   ProfileRepository(this.ref);
 
-  /// Fetch user profile via GET /api/v1/auth/profile
-  Future<UserProfile> getProfile() async {
-    try {
-      final api = ref.read(fitnessApiProvider);
-      return await api.getProfile();
-    } catch (e) {
-      // Graceful fallback for new users or API connection error so Profile page loads cleanly
-      return UserProfile(
-        userId: '',
-        availableEquipment: const [],
-        preferredMuscleGroups: const [],
-        avoidMuscleGroups: const [],
-        avoidExercises: const [],
-        unitSystem: 'metric',
-      );
-    }
+  /// Fetch user profile via GET /api/v1/auth/profile.
+  ///
+  /// New users already get server defaults (200), so errors are real failures and
+  /// propagate: a blank stand-in profile would show wrong units and let onboarding
+  /// save over real data.
+  Future<UserProfile> getProfile() {
+    return ref.read(fitnessApiProvider).getProfile();
   }
 
   /// Update user profile sending only changed fields via PATCH /api/v1/auth/profile

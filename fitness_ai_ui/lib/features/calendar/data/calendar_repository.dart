@@ -53,25 +53,15 @@ class CalendarRepository {
   CalendarRepository(this.ref);
 
   Future<List<CalendarEvent>> getEvents({int daysAhead = 7}) async {
-    try {
-      final api = ref.read(fitnessApiProvider);
-      final data = await api.getCalendarEvents(daysAhead: daysAhead);
-      final list = data as List<dynamic>? ?? [];
-      return list.whereType<Map<String, dynamic>>().map((e) => CalendarEvent.fromJson(e)).toList();
-    } catch (e) {
-      // Gracefully handle new users without calendar events or backend 500 error on empty schedule
-      return [];
-    }
+    // Errors propagate so screens can show a retry instead of a misleading empty schedule.
+    final api = ref.read(fitnessApiProvider);
+    final data = await api.getCalendarEvents(daysAhead: daysAhead);
+    return data.whereType<Map<String, dynamic>>().map((e) => CalendarEvent.fromJson(e)).toList();
   }
 
   Future<void> createEvent(Map<String, dynamic> event) async {
     final api = ref.read(fitnessApiProvider);
     await api.createCalendarEvent(event);
-  }
-
-  Future<void> syncGoogleCalendar(String accessToken) async {
-    final api = ref.read(fitnessApiProvider);
-    await api.syncGoogleCalendar(accessToken);
   }
 }
 
