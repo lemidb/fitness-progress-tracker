@@ -217,7 +217,7 @@ class CalendarScreen extends ConsumerWidget {
                                       ],
                                     ),
                                     const SizedBox(height: 8),
-                                    Text(event.aiInsights.toString(), style: theme.textTheme.bodySmall),
+                                    Text(event.aiInsights!, style: theme.textTheme.bodySmall),
                                   ],
                                 ),
                               ),

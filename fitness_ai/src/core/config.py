@@ -1,6 +1,14 @@
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from functools import lru_cache
 from pathlib import Path
+from urllib.parse import urlsplit
+
+
+def _is_public_https_origin(origin: str) -> bool:
+    parts = urlsplit(origin)
+    host = parts.hostname or ""
+    local = host in {"localhost", "0.0.0.0", "::1"} or host.startswith("127.") or host.endswith(".localhost")
+    return parts.scheme == "https" and bool(host) and "*" not in host and not local
 
 
 class Settings(BaseSettings):
@@ -57,10 +65,10 @@ class Settings(BaseSettings):
 
     @property
     def allowed_cors_origins(self) -> list[str]:
-        """Explicit origins only in production; any origin is accepted elsewhere if unset."""
+        """Only public https origins in production; any origin is accepted elsewhere if unset."""
         origins = [item.strip().rstrip("/") for item in self.cors_origins.split(",") if item.strip()]
         if self.is_production:
-            return [origin for origin in origins if origin != "*"]
+            return [origin for origin in origins if _is_public_https_origin(origin)]
         return origins or ["*"]
 
     @property
