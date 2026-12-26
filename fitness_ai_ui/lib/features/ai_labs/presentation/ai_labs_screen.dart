@@ -8,7 +8,6 @@ import '../../../core/errors/error_log.dart';
 import '../../../core/errors/error_messages.dart';
 import '../../../core/errors/error_snack_bar.dart';
 import '../../../core/errors/inline_error.dart';
-import '../../../core/formatting/icon_utils.dart';
 import '../../../core/models/exercise.dart';
 import '../../../theme/app_theme.dart';
 import '../../exercises/presentation/exercise_picker_sheet.dart';
@@ -161,7 +160,7 @@ class _AiLabsScreenState extends ConsumerState<AiLabsScreen> with SingleTickerPr
             key: ValueKey((_isLoading, result != null)),
             padding: const EdgeInsets.all(16),
             child: _isLoading
-                ? AnalyzingCard(uploadProgress: _uploadProgress)
+                ? AnalyzingCard(exerciseName: exercise?.name ?? '', uploadProgress: _uploadProgress)
                 : result != null
                     ? FormResultView(result: result, onSeek: _clipController.playFrom)
                     : _buildSetup(context, exercise, clip),
@@ -212,7 +211,7 @@ class _AiLabsScreenState extends ConsumerState<AiLabsScreen> with SingleTickerPr
         Text('Exercise', style: heading),
         const SizedBox(height: 8),
         _PickerTile(
-          icon: exercise == null ? Icons.fitness_center : getIconForExercise(exercise.name),
+          icon: Icons.fitness_center,
           title: exercise?.name ?? 'Choose an exercise',
           subtitle: exercise?.muscleGroup.toUpperCase(),
           trailing: Icon(Icons.chevron_right, color: theme.colorScheme.onSurfaceVariant),

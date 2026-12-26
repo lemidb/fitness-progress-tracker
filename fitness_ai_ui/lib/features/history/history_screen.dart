@@ -8,7 +8,6 @@ import 'package:intl/intl.dart';
 import '../../core/errors/error_log.dart';
 import '../../core/errors/error_messages.dart';
 import '../../core/errors/error_snack_bar.dart';
-import '../../core/formatting/icon_utils.dart';
 import '../../core/formatting/units.dart';
 import '../profile/application/profile_provider.dart';
 import '../workout/application/workout_refresh.dart';
@@ -243,7 +242,7 @@ class _SessionCard extends StatelessWidget {
                 CircleAvatar(
                   backgroundColor: theme.colorScheme.primaryContainer,
                   child: Icon(
-                    getIconForExercise(session.entries.isNotEmpty ? session.entries.first.exercise : 'Workout'),
+                    Icons.fitness_center,
                     color: theme.colorScheme.primary,
                   ),
                 ),

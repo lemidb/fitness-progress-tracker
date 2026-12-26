@@ -4,7 +4,6 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/errors/error_messages.dart';
-import '../../../core/formatting/icon_utils.dart';
 import '../../../core/formatting/units.dart';
 import '../../profile/application/profile_provider.dart';
 import '../../../theme/app_theme.dart';
@@ -314,7 +313,7 @@ class TrainingAnalysisView extends ConsumerWidget {
               children: [
                 CircleAvatar(
                   backgroundColor: theme.colorScheme.primaryContainer,
-                  child: Icon(getIconForExercise(ex.exercise), color: theme.colorScheme.primary, size: 20),
+                  child: Icon(Icons.fitness_center, color: theme.colorScheme.primary, size: 20),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
