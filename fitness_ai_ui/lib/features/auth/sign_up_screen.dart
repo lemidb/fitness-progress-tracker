@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../core/errors/error_log.dart';
+import '../../core/errors/error_messages.dart';
 import '../../core/auth/google_sign_in.dart';
 import 'google_sign_in_button.dart';
 
@@ -58,12 +60,9 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
           const SnackBar(content: Text('Check your email to confirm your account, then sign in.')),
         );
       }
-    } on AuthException catch (e) {
-      if (!mounted) return;
-      setState(() => _errorMessage = e.message);
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _errorMessage = 'An unexpected error occurred.');
+    } catch (e, st) {
+      logError(e, st, context: 'Sign-up failed');
+      if (mounted) setState(() => _errorMessage = userMessage(e, action: 'create your account'));
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }

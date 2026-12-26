@@ -136,7 +136,12 @@ class FitnessApi {
     return TrainingAnalysisResponse.fromJson(data as Map<String, dynamic>);
   }
 
-  Future<dynamic> analyzeForm(String exercise, {String? videoUrl, String? filePath}) async {
+  Future<dynamic> analyzeForm(
+    String exercise, {
+    String? videoUrl,
+    String? filePath,
+    void Function(int sent, int total)? onUpload,
+  }) async {
     try {
       final formData = FormData();
       formData.fields.add(MapEntry('exercise', exercise));
@@ -150,6 +155,7 @@ class FitnessApi {
       final response = await _dio.post<dynamic>(
         '/api/v1/ai/analyze-form',
         data: formData,
+        onSendProgress: onUpload,
         options: Options(
           sendTimeout: const Duration(minutes: 3),
           receiveTimeout: const Duration(minutes: 4),

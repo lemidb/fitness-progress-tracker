@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../../core/errors/error_messages.dart';
 import '../../../core/formatting/icon_utils.dart';
 import '../../../core/formatting/units.dart';
 import '../../profile/application/profile_provider.dart';
@@ -69,7 +70,7 @@ class TrainingAnalysisView extends ConsumerWidget {
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        e.toString(),
+                        userMessage(e),
                         textAlign: TextAlign.center,
                         style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                       ),

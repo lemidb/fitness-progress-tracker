@@ -38,9 +38,7 @@ class UnconfiguredAuthRepository implements AuthRepository {
 
   @override
   Future<AuthSession> signIn({required String email, required String password}) {
-    throw const AppException(
-      'Supabase is not configured. Pass SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY via --dart-define.',
-    );
+    throw const AppException(code: 'feature_unavailable', debugDetail: 'Supabase is not configured');
   }
 
   @override
@@ -52,9 +50,7 @@ class UnconfiguredAuthRepository implements AuthRepository {
     required String password,
     String? username,
   }) {
-    throw const AppException(
-      'Supabase is not configured. Pass SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY via --dart-define.',
-    );
+    throw const AppException(code: 'feature_unavailable', debugDetail: 'Supabase is not configured');
   }
 }
 
@@ -88,19 +84,15 @@ class SupabaseAuthRepository implements AuthRepository {
 
   @override
   Future<AuthSession> signIn({required String email, required String password}) async {
-    try {
-      final response = await _client.auth.signInWithPassword(
-        email: email.trim(),
-        password: password,
-      );
-      final session = fromSupabase(response.session);
-      if (session == null) {
-        throw const AppException('Sign in succeeded but no session was returned.');
-      }
-      return session;
-    } on AuthException catch (error) {
-      throw AppException(error.message);
+    final response = await _client.auth.signInWithPassword(
+      email: email.trim(),
+      password: password,
+    );
+    final session = fromSupabase(response.session);
+    if (session == null) {
+      throw const AppException(debugDetail: 'Sign in returned no session');
     }
+    return session;
   }
 
   @override
@@ -109,26 +101,22 @@ class SupabaseAuthRepository implements AuthRepository {
     required String password,
     String? username,
   }) async {
-    try {
-      final data = <String, dynamic>{};
-      final trimmed = username?.trim();
-      if (trimmed != null && trimmed.isNotEmpty) {
-        data['username'] = trimmed;
-        data['name'] = trimmed;
-      }
-      final response = await _client.auth.signUp(
-        email: email.trim(),
-        password: password,
-        data: data.isEmpty ? null : data,
-      );
-      final session = fromSupabase(response.session);
-      return SignUpResult(
-        needsEmailConfirmation: session == null,
-        session: session,
-      );
-    } on AuthException catch (error) {
-      throw AppException(error.message);
+    final data = <String, dynamic>{};
+    final trimmed = username?.trim();
+    if (trimmed != null && trimmed.isNotEmpty) {
+      data['username'] = trimmed;
+      data['name'] = trimmed;
     }
+    final response = await _client.auth.signUp(
+      email: email.trim(),
+      password: password,
+      data: data.isEmpty ? null : data,
+    );
+    final session = fromSupabase(response.session);
+    return SignUpResult(
+      needsEmailConfirmation: session == null,
+      session: session,
+    );
   }
 
   @override

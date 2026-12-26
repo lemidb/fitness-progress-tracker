@@ -5,10 +5,11 @@ import logging
 from typing import Annotated, Any
 
 import httpx
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from src.core.config import get_settings
+from src.core.errors import ApiError, ErrorCode
 
 logger = logging.getLogger(__name__)
 bearer_scheme = HTTPBearer(auto_error=False)
@@ -20,16 +21,9 @@ async def get_supabase_user(
     """Validate the bearer token with Supabase Auth and return its user record."""
     settings = get_settings()
     if credentials is None:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Authentication required",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
+        raise ApiError(ErrorCode.AUTH_REQUIRED, headers={"WWW-Authenticate": "Bearer"})
     if not settings.supabase_url or not settings.supabase_anon_key:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Supabase Auth is not configured",
-        )
+        raise ApiError(ErrorCode.AUTH_UNAVAILABLE)
 
     try:
         async with httpx.AsyncClient(timeout=5.0) as client:
@@ -41,33 +35,19 @@ async def get_supabase_user(
                 },
             )
     except httpx.HTTPError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Unable to validate Supabase access token",
-        ) from exc
+        raise ApiError(ErrorCode.AUTH_UNAVAILABLE) from exc
 
     # Only a definite rejection means the token is bad. Rate limits and outages must not
     # look like a 401, or clients would sign the user out.
     if response.status_code not in {200, 400, 401, 403, 404}:
         logger.warning("Supabase Auth token check failed with status=%s", response.status_code)
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Unable to validate Supabase access token",
-        )
+        raise ApiError(ErrorCode.AUTH_UNAVAILABLE)
     if response.status_code != status.HTTP_200_OK:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid or expired access token",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
+        raise ApiError(ErrorCode.SESSION_EXPIRED, headers={"WWW-Authenticate": "Bearer"})
 
     user = response.json()
     if not user.get("id"):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Supabase token did not resolve to a user",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
+        raise ApiError(ErrorCode.SESSION_EXPIRED, headers={"WWW-Authenticate": "Bearer"})
     return user
 
 

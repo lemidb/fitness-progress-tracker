@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/network/fitness_api.dart';
 import '../../../core/providers.dart';
 import 'exercise_insights_dtos.dart';
+import 'form_check.dart';
 import 'training_analysis_dtos.dart';
 
 class AiLabsRepository {
@@ -19,8 +20,17 @@ class AiLabsRepository {
     return _api.getTrainingAnalysis(days: days);
   }
 
-  Future<dynamic> analyzeForm(String exercise, {String? videoUrl, String? filePath}) {
-    return _api.analyzeForm(exercise, videoUrl: videoUrl, filePath: filePath);
+  /// [onUpload] gets the share of the video sent so far, 0 to 1.
+  Future<FormCheckResult> analyzeForm(String exercise, Clip clip, {void Function(double)? onUpload}) async {
+    final data = await _api.analyzeForm(
+      exercise,
+      videoUrl: clip is YouTubeClip ? clip.url : null,
+      filePath: clip is FileClip ? clip.path : null,
+      onUpload: clip is FileClip && onUpload != null
+          ? (sent, total) => onUpload(total > 0 ? sent / total : 0)
+          : null,
+    );
+    return FormCheckResult.fromJson(data as Map<String, dynamic>);
   }
 }
 

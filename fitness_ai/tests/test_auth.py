@@ -314,7 +314,7 @@ def test_delete_account_rolls_back_when_supabase_admin_rejects_request(monkeypat
         app.dependency_overrides.pop(get_db, None)
 
     assert response.status_code == 502
-    assert response.json()["detail"] == "Supabase could not delete the account"
+    assert response.json()["code"] == "account_deletion_failed"
     assert database.rolled_back
     assert not database.committed
 

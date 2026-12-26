@@ -1,37 +1,68 @@
+import 'dart:io' show SocketException;
+
 import 'package:dio/dio.dart';
 
 import '../errors/app_exception.dart';
-import 'api_error_parser.dart';
 
+/// Turns a failed request into an [AppException]. Server text goes into
+/// `debugDetail` only.
 AppException mapDioError(DioException error) {
-  final status = error.response?.statusCode;
-  final serverMessage = extractServerMessage(error.response?.data);
+  final response = error.response;
+  if (response == null) return _mapNoResponse(error);
 
-  switch (status) {
-    case 401:
-      return UnauthorizedException(serverMessage ?? 'Session expired. Sign in again.');
-    case 404:
-      return NotFoundException(serverMessage ?? 'Not found.');
-    case 409:
-      return DuplicateException(serverMessage ?? 'That custom exercise already exists.');
-    case 422:
-      return ValidationException(serverMessage ?? 'Check the values and try again.');
-    case 503:
-      return ServiceUnavailableException(
-        serverMessage ?? 'Service temporarily unavailable. Retry in a moment.',
-      );
-  }
-
-  if (error.type == DioExceptionType.connectionError ||
-      error.type == DioExceptionType.connectionTimeout ||
-      error.type == DioExceptionType.receiveTimeout ||
-      error.type == DioExceptionType.sendTimeout) {
-    return const NetworkException();
-  }
-
+  final status = response.statusCode;
+  final data = response.data;
+  final body = data is Map ? data : const <dynamic, dynamic>{};
+  final code = body['code'] is String ? body['code'] as String : null;
   return AppException(
-    serverMessage ?? 'Request failed.',
+    code: code,
     statusCode: status,
-    retryable: status != null && status >= 500,
+    requestId: response.headers.value('x-request-id') ?? body['request_id']?.toString(),
+    invalidFields: _invalidFields(body['detail']),
+    // A gateway gave up waiting; the API itself may still have finished.
+    outcomeUnknown: code == null && (status == 502 || status == 504),
+    debugDetail: '${_describe(error)} ${body['detail'] ?? ''}'.trim(),
   );
+}
+
+AppException _mapNoResponse(DioException error) {
+  final detail = '${_describe(error)} ${error.message ?? error.error ?? ''}'.trim();
+  switch (error.type) {
+    case DioExceptionType.connectionTimeout:
+      return NetworkException(timedOut: true, debugDetail: detail);
+    case DioExceptionType.sendTimeout:
+    case DioExceptionType.receiveTimeout:
+      return NetworkException(timedOut: true, outcomeUnknown: true, debugDetail: detail);
+    case DioExceptionType.connectionError:
+      return NetworkException(outcomeUnknown: !_neverConnected(error.error), debugDetail: detail);
+    default:
+      if (error.error is SocketException) {
+        return NetworkException(outcomeUnknown: !_neverConnected(error.error), debugDetail: detail);
+      }
+      return AppException(debugDetail: detail);
+  }
+}
+
+/// Whether the connection was never made, so the server can't have seen the request.
+bool _neverConnected(Object? cause) {
+  if (cause is! SocketException) return false;
+  if (cause.message.startsWith('Failed host lookup')) return true;
+  // Refused, network unreachable and host unreachable on Android, iOS and Windows.
+  const codes = {111, 101, 113, 61, 51, 65, 10061, 10051, 10065};
+  return codes.contains(cause.osError?.errorCode);
+}
+
+/// Method and path without the query, which can hold what the user typed.
+String _describe(DioException error) =>
+    '${error.requestOptions.method} ${error.requestOptions.path} [${error.type.name}]';
+
+/// Field names from FastAPI's `detail: [{"loc": ["body", "age"], ...}]`.
+List<String> _invalidFields(Object? detail) {
+  if (detail is! List) return const [];
+  final fields = <String>{};
+  for (final issue in detail) {
+    final loc = issue is Map ? issue['loc'] : null;
+    if (loc is List && loc.length > 1 && loc.last is String) fields.add(loc.last as String);
+  }
+  return fields.toList();
 }

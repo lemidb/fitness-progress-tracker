@@ -6,7 +6,7 @@ from typing import Annotated, Any
 from uuid import UUID
 
 import httpx
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel
 from sqlalchemy import select, text
 from sqlalchemy.exc import SQLAlchemyError
@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.api.middleware.auth import get_supabase_user
 from src.core.config import get_settings
+from src.core.errors import ApiError, ErrorCode
 from src.data.database import describe_db_error, get_db
 from src.data.models.training_profile import UserTrainingProfile as UserTrainingProfileRow
 from src.core.models.phase2_schemas import UserTrainingProfileResponse, UserTrainingProfileUpdate
@@ -74,10 +75,7 @@ async def delete_account(
     """Permanently delete the authenticated user's Supabase and application data."""
     settings = get_settings()
     if not settings.supabase_url or not settings.supabase_service_role_key:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Supabase account deletion is not configured",
-        )
+        raise ApiError(ErrorCode.FEATURE_UNAVAILABLE)
 
     user_id = str(UUID(user["id"]))
     try:
@@ -118,10 +116,7 @@ async def delete_account(
     except (SQLAlchemyError, RuntimeError) as exc:
         await db.rollback()
         logger.error("Could not prepare account data deletion for user=%s: %s", user_id, describe_db_error(exc))
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Account data could not be prepared for deletion",
-        ) from exc
+        raise ApiError(ErrorCode.ACCOUNT_DELETION_FAILED) from exc
 
     try:
         async with httpx.AsyncClient(timeout=30.0) as client:
@@ -135,10 +130,7 @@ async def delete_account(
     except httpx.HTTPError as exc:
         await db.rollback()
         logger.warning("Supabase account deletion request failed for user=%s", user_id)
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Supabase account deletion is temporarily unavailable",
-        ) from exc
+        raise ApiError(ErrorCode.ACCOUNT_DELETION_FAILED) from exc
 
     if response.status_code not in {200, 204}:
         await db.rollback()
@@ -147,10 +139,7 @@ async def delete_account(
             user_id,
             response.status_code,
         )
-        raise HTTPException(
-            status_code=status.HTTP_502_BAD_GATEWAY,
-            detail="Supabase could not delete the account",
-        )
+        raise ApiError(ErrorCode.ACCOUNT_DELETION_FAILED)
 
     try:
         await db.commit()
@@ -161,13 +150,7 @@ async def delete_account(
             user_id,
             describe_db_error(exc),
         )
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail=(
-                "The Supabase account was deleted, but remaining data cleanup failed; "
-                "contact support"
-            ),
-        ) from exc
+        raise ApiError(ErrorCode.ACCOUNT_DELETION_INCOMPLETE) from exc
 
     return AccountDeletionResponse(
         deleted=True,
@@ -249,13 +232,13 @@ async def update_profile(
     except Exception as exc:
         await db.rollback()
         logger.error("Training profile save failed for user=%s: %s", user_id, describe_db_error(exc))
-        raise HTTPException(status_code=503, detail="Training profile could not be saved") from exc
+        raise ApiError(ErrorCode.PROFILE_SAVE_FAILED) from exc
 
     if "username" in payload.model_fields_set:
         authorization = request.headers.get("authorization")
         settings = get_settings()
         if not authorization or not settings.supabase_url or not settings.supabase_anon_key:
-            raise HTTPException(status_code=503, detail="Username could not be updated")
+            raise ApiError(ErrorCode.USERNAME_SAVE_FAILED)
 
         metadata = dict(user.get("user_metadata") or {})
         # Supabase merges this into the stored metadata; an explicit null removes the key.
@@ -272,16 +255,13 @@ async def update_profile(
                     json={"data": metadata},
                 )
         except httpx.HTTPError as exc:
-            raise HTTPException(status_code=503, detail="Username could not be updated") from exc
+            raise ApiError(ErrorCode.USERNAME_SAVE_FAILED) from exc
 
         if response.status_code == 429 or response.status_code >= 500:
             logger.warning("Supabase username update failed for user=%s with status=%s", user_id, response.status_code)
-            raise HTTPException(status_code=503, detail="Username could not be updated")
+            raise ApiError(ErrorCode.USERNAME_SAVE_FAILED)
         if response.status_code not in {200, 201}:
-            raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                detail="Supabase rejected the username update",
-            )
+            raise ApiError(ErrorCode.USERNAME_REJECTED)
 
         try:
             updated_user = response.json()

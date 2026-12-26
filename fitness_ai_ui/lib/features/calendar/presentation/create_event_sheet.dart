@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../../core/errors/error_log.dart';
+import '../../../core/errors/error_messages.dart';
+import '../../../core/errors/inline_error.dart';
 import '../../../theme/app_theme.dart';
 import '../application/calendar_provider.dart';
 import '../data/calendar_repository.dart';
@@ -23,6 +26,7 @@ class _CreateEventSheetState extends ConsumerState<CreateEventSheet> {
   TimeOfDay _selectedTime = TimeOfDay.now();
   String _selectedType = 'strength'; // Allowed: strength, cardio, flexibility, mixed
   bool _isLoading = false;
+  String? _error;
 
   @override
   void dispose() {
@@ -75,27 +79,20 @@ class _CreateEventSheetState extends ConsumerState<CreateEventSheet> {
   Future<void> _saveEvent() async {
     final title = _titleController.text.trim();
     if (title.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Please enter a workout title'),
-          backgroundColor: AppTheme.warningAmber,
-        ),
-      );
+      setState(() => _error = 'Please enter a workout title');
       return;
     }
 
     final durationMins = int.tryParse(_durationController.text.trim());
     if (durationMins == null || durationMins < 1 || durationMins > 600) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Enter a duration from 1 to 600 minutes.'),
-          backgroundColor: AppTheme.warningAmber,
-        ),
-      );
+      setState(() => _error = 'Enter a duration from 1 to 600 minutes.');
       return;
     }
 
-    setState(() => _isLoading = true);
+    setState(() {
+      _isLoading = true;
+      _error = null;
+    });
 
     try {
       final startDateTime = DateTime(
@@ -134,12 +131,14 @@ class _CreateEventSheetState extends ConsumerState<CreateEventSheet> {
           ),
         );
       }
-    } catch (e) {
+    } catch (e, st) {
+      logError(e, st, context: 'Scheduling a workout failed');
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Failed to schedule workout: $e'),
-            backgroundColor: AppTheme.errorRose,
+        setState(
+          () => _error = userMessage(
+            e,
+            action: 'schedule this workout',
+            unconfirmed: 'Couldn\'t confirm this was saved. Check your calendar before trying again.',
           ),
         );
       }
@@ -291,6 +290,7 @@ class _CreateEventSheetState extends ConsumerState<CreateEventSheet> {
             ),
 
             const SizedBox(height: 28),
+            if (_error case final message?) InlineError(message),
             FilledButton(
               onPressed: _isLoading ? null : _saveEvent,
               style: FilledButton.styleFrom(padding: const EdgeInsets.all(16)),

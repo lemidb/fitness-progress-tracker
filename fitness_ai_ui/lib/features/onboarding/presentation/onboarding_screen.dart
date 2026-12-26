@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/errors/error_log.dart';
+import '../../../core/errors/error_messages.dart';
 import '../../../core/auth/auth_state.dart';
 import '../../../core/auth/session_refresh.dart';
 import '../../../core/formatting/units.dart';
@@ -23,6 +25,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   int _currentPage = 0;
   bool _isLoading = false;
   String? _validationError;
+  String? _saveError;
   String? _loadError;
 
   UserProfile? _initialProfile;
@@ -90,12 +93,13 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       _initialProfile = profile;
       _draftProfile = profile;
       _populateControllers(profile);
-    } catch (e) {
+    } catch (e, st) {
+      logError(e, st, context: 'Loading the profile failed');
       // Never edit against invented defaults: saving only sends changed fields,
       // so a fake baseline would silently drop or overwrite real profile data.
       _initialProfile = null;
       _draftProfile = null;
-      _loadError = e.toString().replaceAll('Exception: ', '');
+      _loadError = userMessage(e);
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -335,6 +339,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     setState(() {
       _isLoading = true;
       _validationError = null;
+      _saveError = null;
     });
 
     try {
@@ -347,28 +352,25 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       ref.invalidate(profileProvider);
       ref.invalidate(goalRecommendationsProvider);
 
-      // Await refreshed goal recommendations response so new plan renders immediately
-      await ref.read(goalRecommendationsProvider.future);
+      // Wait for the new plan so it shows immediately. The profile is already saved,
+      // so a failure here belongs to the next screen, which offers its own retry.
+      try {
+        await ref.read(goalRecommendationsProvider.future);
+      } catch (_) {}
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Profile saved. Your plan is updated.'),
+            content: Text('Profile saved.'),
             backgroundColor: AppTheme.successEmerald,
           ),
         );
         context.go('/recommendations');
       }
-    } catch (e) {
-      if (mounted) {
-        setState(() => _validationError = e.toString().replaceAll('Exception: ', ''));
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Couldn\'t save your profile. $e'),
-            backgroundColor: AppTheme.errorRose,
-          ),
-        );
-      }
+    } catch (e, st) {
+      logError(e, st, context: 'Saving the profile failed');
+      // Shown once, in the banner. The edits stay on screen for another try.
+      if (mounted) setState(() => _saveError = userMessage(e, action: 'save your profile'));
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -445,7 +447,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             backgroundColor: theme.colorScheme.surfaceContainerHighest,
             valueColor: AlwaysStoppedAnimation<Color>(theme.colorScheme.primary),
           ),
-          if (_validationError != null)
+          if (_validationError ?? _saveError case final message?)
             Container(
               width: double.infinity,
               color: theme.colorScheme.errorContainer,
@@ -456,10 +458,12 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      _validationError!,
+                      message,
                       style: TextStyle(color: theme.colorScheme.onErrorContainer, fontSize: 13, fontWeight: FontWeight.bold),
                     ),
                   ),
+                  if (_validationError == null)
+                    TextButton(onPressed: _isLoading ? null : _saveProfile, child: const Text('Retry')),
                 ],
               ),
             ),
@@ -470,6 +474,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               onPageChanged: (idx) => setState(() {
                 _currentPage = idx;
                 _validationError = null;
+                _saveError = null;
               }),
               children: [
                 _buildGoalPage(theme),

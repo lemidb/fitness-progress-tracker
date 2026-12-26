@@ -2,6 +2,8 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../errors/error_log.dart';
+import '../errors/error_messages.dart';
 import 'auth_state.dart';
 
 /// Must match the intent-filter in AndroidManifest.xml, CFBundleURLTypes in
@@ -46,11 +48,11 @@ class GoogleSignInController extends Notifier<GoogleSignInState> {
       (change) {
         if (change.session != null) _awaitingCallback = false;
       },
-      onError: (Object error, StackTrace _) {
+      onError: (Object error, StackTrace stackTrace) {
         // The stream also carries unrelated errors, such as offline refreshes.
         if (!_awaitingCallback) return;
         _awaitingCallback = false;
-        state = GoogleSignInState(error: googleSignInErrorMessage(error));
+        _fail(error, stackTrace);
       },
     );
     ref.onDispose(subscription.cancel);
@@ -65,10 +67,15 @@ class GoogleSignInController extends Notifier<GoogleSignInState> {
       final opened = await ref.read(googleOAuthLauncherProvider)();
       if (!opened) throw const AuthException('Could not open the browser.');
       state = const GoogleSignInState();
-    } catch (error) {
+    } catch (error, stackTrace) {
       _awaitingCallback = false;
-      state = GoogleSignInState(error: googleSignInErrorMessage(error));
+      _fail(error, stackTrace);
     }
+  }
+
+  void _fail(Object error, StackTrace stackTrace) {
+    logError(error, stackTrace, context: 'Google sign-in failed');
+    state = GoogleSignInState(error: userMessage(error, action: 'sign in with Google'));
   }
 
   void clearError() {
@@ -80,14 +87,3 @@ final googleSignInProvider =
     NotifierProvider<GoogleSignInController, GoogleSignInState>(
   GoogleSignInController.new,
 );
-
-String googleSignInErrorMessage(Object error) {
-  if (error is AuthRetryableFetchException) {
-    return 'Could not reach the sign-in service. Check your connection and try again.';
-  }
-  if (error is AuthException) {
-    if (error.code == 'access_denied') return 'Google sign-in was cancelled.';
-    return error.message;
-  }
-  return 'Google sign-in failed. Please try again.';
-}

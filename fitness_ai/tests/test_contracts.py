@@ -20,6 +20,7 @@ import pytest
 
 from src.api.v1.routes.ai import _build_training_analysis, get_exercise_insights
 from src.api.v1.routes.workout import get_history, get_progress, log_workout
+from src.core.errors import ERROR_CATALOG
 from src.core.models.phase2_schemas import (
     ExerciseInsightsResponse,
     GoalRecommendationsResponse,
@@ -103,7 +104,13 @@ def _exercise_insights() -> dict:
     return ExerciseInsightsResponse.model_validate(result.model_copy(update={"generated_at": FIXED_NOW})).model_dump(mode="json")
 
 
+def _api_errors() -> dict:
+    """Every error code a client can receive; the app must have copy for each."""
+    return {code.value: {"status": status, "detail": detail} for code, (status, detail) in ERROR_CATALOG.items()}
+
+
 FIXTURES = {
+    "api_errors": _api_errors,
     "training_analysis": _training_analysis,
     "workout_history": _workout_history,
     "workout_log": _workout_log,

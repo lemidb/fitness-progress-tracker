@@ -13,13 +13,16 @@ from __future__ import annotations
 import logging
 import time
 import traceback
+import uuid
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 
 import structlog
-from fastapi import FastAPI, Request, status
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from src.api.v1.routes.auth import router as auth_router
 from src.api.v1.routes.ai import router as ai_router
@@ -27,6 +30,15 @@ from src.api.v1.routes.calendar import router as calendar_router
 from src.api.v1.routes.exercises import router as exercises_router
 from src.api.v1.routes.workout import router as workout_router
 from src.core.config import get_settings
+from src.core.errors import (
+    ERROR_CATALOG,
+    ApiError,
+    ErrorCode,
+    ErrorResponse,
+    default_code,
+    install_request_id_logging,
+    request_id_var,
+)
 from src.data.database import DATABASE_ERRORS, close_db, describe_db_error, init_db
 
 settings = get_settings()
@@ -45,7 +57,11 @@ structlog.configure(
     context_class=dict,
     logger_factory=structlog.stdlib.LoggerFactory(),
 )
-logging.basicConfig(level=logging.DEBUG if settings.debug_enabled else logging.INFO)
+install_request_id_logging()
+logging.basicConfig(
+    level=logging.DEBUG if settings.debug_enabled else logging.INFO,
+    format="%(levelname)s:%(name)s:[%(request_id)s] %(message)s",
+)
 logging.getLogger("sqlalchemy.engine").setLevel(logging.WARNING)
 logging.getLogger("httpx").setLevel(logging.WARNING)
 logging.getLogger("httpcore").setLevel(logging.WARNING)
@@ -88,8 +104,25 @@ def _error_location(exc: BaseException) -> list[str]:
     return [f"{frame.filename}:{frame.lineno} {frame.name}" for frame in traceback.extract_tb(exc.__traceback__)[-8:]]
 
 
+def _error_response(
+    code: ErrorCode,
+    *,
+    status_code: int | None = None,
+    detail: object = None,
+    headers: dict[str, str] | None = None,
+) -> JSONResponse:
+    default_status, message = ERROR_CATALOG[code]
+    return JSONResponse(
+        status_code=status_code or default_status,
+        content={"detail": detail or message, "code": code.value, "request_id": request_id_var.get()},
+        headers=headers,
+    )
+
+
 @app.middleware("http")
-async def add_process_time(request: Request, call_next):
+async def add_request_context(request: Request, call_next):
+    # Always our own ID: a client-supplied one could forge log lines.
+    request_id_var.set(uuid.uuid4().hex)
     start = time.perf_counter()
     try:
         response = await call_next(request)
@@ -103,11 +136,9 @@ async def add_process_time(request: Request, call_next):
             error_type=type(exc).__name__,
             location=_error_location(exc),
         )
-        response = JSONResponse(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            content={"detail": "Internal server error."},
-        )
+        response = _error_response(ErrorCode.INTERNAL_ERROR)
     duration_ms = (time.perf_counter() - start) * 1000
+    response.headers["X-Request-ID"] = request_id_var.get()
     response.headers["X-Process-Time-Ms"] = f"{duration_ms:.1f}"
     log.debug("request", method=request.method, path=request.url.path, ms=round(duration_ms, 1))
     return response
@@ -123,10 +154,35 @@ app.add_middleware(
     allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=["X-Request-ID"],
 )
 
 
-# ── Database errors ───────────────────────────────────────────────────────────
+# ── Error responses ───────────────────────────────────────────────────────────
+
+@app.exception_handler(StarletteHTTPException)
+async def http_error_handler(request: Request, exc: StarletteHTTPException) -> JSONResponse:
+    # Only catalog text is sent; a plain HTTPException's own detail is not trusted.
+    code = exc.code if isinstance(exc, ApiError) else default_code(exc.status_code)
+    if exc.status_code >= 500:
+        log.error(
+            "Request failed",
+            method=request.method,
+            path=request.url.path,
+            status=exc.status_code,
+            code=code.value,
+            cause=type(exc.__cause__).__name__ if exc.__cause__ else None,
+        )
+    return _error_response(code, status_code=exc.status_code, headers=exc.headers)
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
+    # Name the fields, but don't echo the submitted values back.
+    issues = [{"type": e["type"], "loc": list(e["loc"]), "msg": e["msg"]} for e in exc.errors()]
+    return _error_response(ErrorCode.VALIDATION_ERROR, detail=issues)
+
+
 
 async def database_error_handler(request: Request, exc: Exception) -> JSONResponse:
     log.error(
@@ -136,10 +192,7 @@ async def database_error_handler(request: Request, exc: Exception) -> JSONRespon
         error=describe_db_error(exc),
         location=_error_location(exc),
     )
-    return JSONResponse(
-        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-        content={"detail": "The database is temporarily unavailable. Try again shortly."},
-    )
+    return _error_response(ErrorCode.DATABASE_UNAVAILABLE)
 
 
 for _error_type in DATABASE_ERRORS:
@@ -148,11 +201,12 @@ for _error_type in DATABASE_ERRORS:
 
 # ── Routers ───────────────────────────────────────────────────────────────────
 
-app.include_router(auth_router, prefix="/api/v1")
-app.include_router(calendar_router, prefix="/api/v1")
-app.include_router(ai_router, prefix="/api/v1")
-app.include_router(exercises_router, prefix="/api/v1")
-app.include_router(workout_router, prefix="/api/v1")
+_error_docs = {"4XX": {"model": ErrorResponse}, "5XX": {"model": ErrorResponse}}
+app.include_router(auth_router, prefix="/api/v1", responses=_error_docs)
+app.include_router(calendar_router, prefix="/api/v1", responses=_error_docs)
+app.include_router(ai_router, prefix="/api/v1", responses=_error_docs)
+app.include_router(exercises_router, prefix="/api/v1", responses=_error_docs)
+app.include_router(workout_router, prefix="/api/v1", responses=_error_docs)
 
 
 # ── Health & root ─────────────────────────────────────────────────────────────
