@@ -5,7 +5,6 @@ import 'package:intl/intl.dart';
 
 import '../../core/errors/error_messages.dart';
 import '../../core/auth/auth_state.dart';
-import '../../core/formatting/icon_utils.dart';
 import '../../core/formatting/units.dart';
 import '../../theme/app_theme.dart';
 import '../calendar/application/calendar_provider.dart';
@@ -493,7 +492,7 @@ class DashboardScreen extends ConsumerWidget {
                             child: ListTile(
                               leading: CircleAvatar(
                                 backgroundColor: theme.colorScheme.primaryContainer,
-                                child: Icon(getIconForExercise(exName), color: theme.colorScheme.primary),
+                                child: Icon(Icons.fitness_center, color: theme.colorScheme.primary),
                               ),
                               title: Text(formattedDate, style: const TextStyle(fontWeight: FontWeight.bold)),
                               subtitle: Text(

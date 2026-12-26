@@ -6,7 +6,6 @@ import 'package:intl/intl.dart';
 
 import '../../core/errors/error_messages.dart';
 import '../../core/errors/app_exception.dart';
-import '../../core/formatting/icon_utils.dart';
 import '../../core/formatting/units.dart';
 import '../../core/models/progress.dart';
 import '../ai_labs/presentation/exercise_insights_card.dart';
@@ -60,7 +59,6 @@ class ProgressScreen extends ConsumerWidget {
           children: [
             _ExerciseSelector(
               name: selected?.name,
-              muscleGroup: selected?.muscleGroup,
               onTap: () => _pickExercise(context, ref),
             ),
             const SizedBox(height: 12),
@@ -130,10 +128,9 @@ class ProgressScreen extends ConsumerWidget {
 }
 
 class _ExerciseSelector extends StatelessWidget {
-  const _ExerciseSelector({required this.name, required this.muscleGroup, required this.onTap});
+  const _ExerciseSelector({required this.name, required this.onTap});
 
   final String? name;
-  final String? muscleGroup;
   final VoidCallback onTap;
 
   @override
@@ -153,7 +150,7 @@ class _ExerciseSelector extends StatelessWidget {
         leading: CircleAvatar(
           backgroundColor: theme.colorScheme.primaryContainer,
           child: Icon(
-            name == null ? Icons.search : getIconForExercise(name!, muscleGroup: muscleGroup),
+            name == null ? Icons.search : Icons.fitness_center,
             color: theme.colorScheme.primary,
           ),
         ),

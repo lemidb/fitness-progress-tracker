@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/errors/error_messages.dart';
 import '../../../core/models/exercise.dart';
-import '../../../core/formatting/icon_utils.dart';
 import '../data/exercise_repository.dart';
 import '../../workout/application/workout_builder_notifier.dart';
 
@@ -147,7 +146,7 @@ class _ExercisePickerSheetState extends ConsumerState<ExercisePickerSheet> {
                           color: theme.colorScheme.primaryContainer,
                           borderRadius: BorderRadius.circular(12),
                         ),
-                        child: Icon(getIconForMuscleGroup(ex.muscleGroup), color: theme.colorScheme.primary),
+                        child: Icon(Icons.fitness_center, color: theme.colorScheme.primary),
                       ),
                       title: Text(ex.name, style: const TextStyle(fontWeight: FontWeight.bold)),
                       subtitle: Text(ex.muscleGroup.toUpperCase(), style: theme.textTheme.labelSmall),

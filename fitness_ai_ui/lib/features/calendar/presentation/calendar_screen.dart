@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/errors/error_messages.dart';
-import '../../../core/formatting/icon_utils.dart';
 import '../application/calendar_provider.dart';
 import 'create_event_sheet.dart';
 
@@ -159,7 +158,7 @@ class CalendarScreen extends ConsumerWidget {
                               children: [
                                 CircleAvatar(
                                   backgroundColor: theme.colorScheme.primaryContainer,
-                                  child: Icon(getIconForExercise(event.title), color: theme.colorScheme.primary),
+                                  child: Icon(Icons.event, color: theme.colorScheme.primary),
                                 ),
                                 const SizedBox(width: 16),
                                 Expanded(
