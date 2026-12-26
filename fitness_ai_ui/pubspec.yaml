@@ -49,5 +49,10 @@ flutter:
 flutter_launcher_icons:
   android: "launcher_icon"
   ios: true
+  # Every PNG here is drawn from assets/icon/app_icon.svg.
   image_path: "assets/icon/app_icon.png"
+  adaptive_icon_background: "#FFD60A"
+  adaptive_icon_foreground: "assets/icon/app_icon_foreground.png"
+  adaptive_icon_monochrome: "assets/icon/app_icon_foreground.png"
+  adaptive_icon_foreground_inset: 0
   min_sdk_android: 21
