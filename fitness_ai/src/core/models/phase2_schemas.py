@@ -13,6 +13,8 @@ from pydantic import (
     model_validator,
 )
 
+from src.core.errors import ErrorCode
+
 
 class CalendarEventCreate(BaseModel):
     model_config = ConfigDict(extra="ignore", populate_by_name=True)
@@ -238,6 +240,14 @@ class FormAnalysisResponse(BaseModel):
     range_of_motion: float
     feedback: list[str]
     model: str
+
+
+class FormCheckStatusResponse(BaseModel):
+    id: str
+    # `retrying` means the AI provider was busy and is being asked again.
+    status: Literal["processing", "retrying", "done", "failed"]
+    result: FormAnalysisResponse | None = None
+    error_code: ErrorCode | None = None
 
 
 class FormAnalysisModelOutput(BaseModel):

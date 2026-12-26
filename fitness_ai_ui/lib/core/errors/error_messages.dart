@@ -49,8 +49,9 @@ const Map<String, String?> apiErrorCopy = {
   'video_not_accessible': 'Couldn\'t open this video. Make sure it\'s public, or upload it instead.',
   'movement_not_visible':
       'The movement wasn\'t clear enough to score. Try a clip that shows your whole body.',
-  'analysis_busy': 'Form analysis is busy right now. Try again in a few minutes.',
+  'analysis_busy': 'The AI is in high demand right now. Please try again in a few minutes.',
   'analysis_timeout': 'This video took too long to analyze. Try a shorter clip.',
+  'analysis_interrupted': 'The analysis was interrupted. Please try again.',
 };
 
 /// For replies without a code, such as those from a proxy in front of the API.

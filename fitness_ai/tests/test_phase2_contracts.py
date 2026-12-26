@@ -329,6 +329,7 @@ def test_gemini_service_unavailable_returns_retryable_503(monkeypatch):
         gemini_api_key="test-key", gemini_model="gemini-2.5-flash"
     ))
     monkeypatch.setattr(ai_module.httpx, "AsyncClient", FakeAsyncClient)
+    monkeypatch.setattr(ai_module, "GEMINI_RETRY_DELAYS", (0, 0, 0))
 
     with pytest.raises(HTTPException) as error:
         asyncio.run(
@@ -396,6 +397,7 @@ def test_gemini_fallback_uses_strict_schema_after_primary_503(monkeypatch):
         ),
     )
     monkeypatch.setattr(ai_module.httpx, "AsyncClient", FakeAsyncClient)
+    monkeypatch.setattr(ai_module, "GEMINI_RETRY_DELAYS", (0, 0, 0))
 
     result = asyncio.run(
         ai_module._analyze_with_gemini(

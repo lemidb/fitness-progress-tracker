@@ -53,7 +53,7 @@ class YouTubeClip extends Clip {
   int get hashCode => id.hashCode;
 }
 
-/// `POST /api/v1/ai/analyze-form` response.
+/// `result` of a finished `GET /api/v1/ai/form-checks/{id}`.
 class FormCheckResult {
   const FormCheckResult({required this.score, required this.rangeOfMotion, required this.observations});
 

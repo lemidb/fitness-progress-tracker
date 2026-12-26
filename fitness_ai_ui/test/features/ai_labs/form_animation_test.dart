@@ -28,7 +28,7 @@ void main() {
   for (final name in ['Squat', 'Deadlift', 'Bench Press', 'Barbell Curl', 'Tricep Pushdown', 'Plank']) {
     testWidgets('$name animates through a whole rep', (tester) async {
       await tester.pumpWidget(
-        MaterialApp(home: Scaffold(body: AnalyzingCard(exerciseName: name, uploadProgress: ValueNotifier(null)))),
+        MaterialApp(home: Scaffold(body: AnalyzingCard(exerciseName: name, uploadProgress: ValueNotifier(null), retrying: ValueNotifier(false)))),
       );
       for (var i = 0; i < 12; i++) {
         await tester.pump(const Duration(milliseconds: 300));

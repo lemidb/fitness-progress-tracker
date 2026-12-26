@@ -34,7 +34,7 @@ void main() {
 
       // Attempt to hit a non-existent URL or trigger an error to ensure errors are mapped to AppException
       expect(
-        () => api.analyzeForm('Bench Press', videoUrl: 'https://youtube.com/invalid'),
+        () => api.startFormCheck('Bench Press', videoUrl: 'https://youtube.com/invalid'),
         throwsA(isA<AppException>()),
       );
     });

@@ -24,7 +24,7 @@ Before starting the API, run [`scripts/migrate_supabase_workouts.sql`](scripts/m
 
 Then run [`scripts/migrate_supabase_calendar.sql`](scripts/migrate_supabase_calendar.sql) once. It preserves unowned legacy calendar rows in a locked-down `legacy_calendar_events` table, creates the UUID-owned calendar and connection tables, and installs owner-scoped RLS. Existing legacy events are intentionally not assigned to a user because their ownership cannot be established reliably.
 
-Phase 2 server configuration may include `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET` (if required by the OAuth client), `GOOGLE_CALENDAR_ID` (defaults to `primary`), `GEMINI_API_KEY`, and `GEMINI_MODEL` (defaults to `gemini-2.5-flash`). Never put these values in Flutter. Calendar sync requires Google Calendar read access; form analysis returns `503` until the Gemini key is configured.
+Phase 2 server configuration may include `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET` (if required by the OAuth client), `GOOGLE_CALENDAR_ID` (defaults to `primary`), `GEMINI_API_KEY`, and `GEMINI_MODEL` (defaults to `gemini-3.8-flash`). Never put these values in Flutter. Calendar sync requires Google Calendar read access; form analysis returns `503` until the Gemini key is configured.
 
 The app checks database connectivity at startup. It does not create or migrate production tables automatically.
 

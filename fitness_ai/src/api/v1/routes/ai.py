@@ -4,7 +4,9 @@ import asyncio
 import json
 import logging
 import mimetypes
+import time
 import uuid
+from collections.abc import Callable
 from datetime import datetime, timedelta, timezone
 from typing import Annotated, Any
 from urllib.parse import urlsplit
@@ -30,12 +32,14 @@ from src.core.models.phase2_schemas import (
     ExerciseInsightsResponse,
     ExerciseProgressSummary,
     FormAnalysisResponse,
+    FormCheckStatusResponse,
     FormAnalysisModelOutput,
     TrainingAnalysisResponse,
 )
 from src.data.database import get_db
 from src.data.models.fitness import Exercise, WorkoutLog, WorkoutSession
 from src.data.models.training_profile import UserTrainingProfile
+from src.core.services import form_checks
 from src.core.services.goal_recommendations import build_goal_recommendations
 from src.core.services.strength import estimate_one_rm
 
@@ -43,6 +47,16 @@ router = APIRouter(prefix="/ai", tags=["ai"])
 logger = logging.getLogger(__name__)
 GEMINI_VIDEO_LIMIT = 100 * 1024 * 1024
 GEMINI_API_ROOT = "https://generativelanguage.googleapis.com/v1beta"
+GEMINI_BUSY_STATUSES = {429, 500, 502, 503, 504}
+# Seconds before each retry; its length is the number of retries.
+GEMINI_RETRY_DELAYS = (1, 5, 15)
+# A slow model is fine, so reading may take long. Connecting may not.
+GEMINI_MODEL_TIMEOUT = httpx.Timeout(30.0, read=600.0)
+# An overloaded model can accept a video and then say nothing for minutes. After
+# this long the fallback model is asked as well, and the first answer is used.
+GEMINI_SLOW_SECONDS = 45
+GEMINI_PROCESSING_POLL_SECONDS = 2
+GEMINI_PROCESSING_POLLS = 300
 SUPPORTED_VIDEO_TYPES = {
     "video/mp4", "video/mpeg", "video/mov", "video/avi", "video/x-flv",
     "video/mpg", "video/webm", "video/wmv", "video/3gpp",
@@ -415,6 +429,7 @@ async def _analyze_with_gemini(
     video_bytes: bytes | None,
     mime_type: str | None,
     video_url: str | None,
+    on_retry: Callable[[], None] | None = None,
 ) -> tuple[float, float, list[str], str]:
     settings = get_settings()
     if getattr(settings, "gemini_mock_mode", False):
@@ -443,7 +458,9 @@ async def _analyze_with_gemini(
     input_items: list[dict[str, Any]]
     uploaded_file_name: str | None = None
     if video_bytes is not None:
-        video_uri, uploaded_file_name = await _upload_gemini_video(video_bytes, mime_type or "video/mp4")
+        video_uri, uploaded_file_name = await _upload_gemini_video(
+            video_bytes, mime_type or "video/mp4", on_retry
+        )
         input_items = [{"type": "video", "uri": video_uri, "mime_type": mime_type or "video/mp4"}]
     else:
         input_items = [{"type": "video", "uri": _youtube_video_uri(video_url or "")}]
@@ -454,55 +471,120 @@ async def _analyze_with_gemini(
     if fallback_model and fallback_model != primary_model:
         models.append(fallback_model)
 
-    response = None
-    selected_model = primary_model
     try:
-        async with httpx.AsyncClient(timeout=90.0) as client:
-            for model_index, model in enumerate(models):
-                selected_model = model
-                payload = {
-                    "model": model,
-                    "input": input_items,
-                    "store": False,
-                    "generation_config": {"thinking_level": "low"},
-                    "response_format": {
-                        "type": "text",
-                        "mime_type": "application/json",
-                        "schema": FormAnalysisModelOutput.model_json_schema(),
-                    },
-                }
-                try:
-                    response = await client.post(
-                        f"{GEMINI_API_ROOT}/interactions",
-                        headers={"x-goog-api-key": settings.gemini_api_key},
-                        json=payload,
-                    )
-                except httpx.HTTPError as exc:
-                    if model_index + 1 < len(models):
-                        continue
-                    raise ApiError(ErrorCode.ANALYSIS_BUSY) from exc
-                if response.status_code not in {429, 500, 502, 503, 504}:
-                    break
+        return await _first_answer(input_items, models, video_url, on_retry)
     finally:
         if uploaded_file_name:
             await _delete_gemini_file(uploaded_file_name)
 
+
+async def _first_answer(
+    input_items: list[dict[str, Any]],
+    models: list[str],
+    video_url: str | None,
+    on_retry: Callable[[], None] | None,
+) -> tuple[float, float, list[str], str]:
+    """Ask the models in turn; if that is slow, ask the fallback alongside and use whichever answers first."""
+    tasks = [asyncio.create_task(_ask_gemini(input_items, models, video_url, on_retry))]
+    try:
+        _, pending = await asyncio.wait(tasks, timeout=GEMINI_SLOW_SECONDS)
+        if pending and len(models) > 1:
+            logger.warning("Gemini model %s is slow; also asking %s", models[0], models[-1])
+            if on_retry is not None:
+                on_retry()
+            tasks.append(asyncio.create_task(_ask_gemini(input_items, models[-1:], video_url, on_retry)))
+        pending = set(tasks)
+        while True:
+            done, pending = await asyncio.wait(pending, return_when=asyncio.FIRST_COMPLETED)
+            answered = [task for task in done if task.exception() is None]
+            if answered:
+                return answered[0].result()
+            for task in done:
+                error = task.exception()
+                # A verdict on the video is final; for other failures the other request may still work.
+                verdict = isinstance(error, ApiError) and error.code in {
+                    ErrorCode.MOVEMENT_NOT_VISIBLE, ErrorCode.VIDEO_NOT_ACCESSIBLE,
+                }
+                if verdict or not pending:
+                    raise error
+    finally:
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+
+
+async def _ask_gemini(
+    input_items: list[dict[str, Any]],
+    models: list[str],
+    video_url: str | None,
+    on_retry: Callable[[], None] | None,
+) -> tuple[float, float, list[str], str]:
+    """One question with up to three retries, the models taking turns."""
+    settings = get_settings()
+    response = None
+    provider_detail = ""
+    selected_model = models[0]
+    async with httpx.AsyncClient(timeout=GEMINI_MODEL_TIMEOUT) as client:
+        for attempt in range(1 + len(GEMINI_RETRY_DELAYS)):
+            if attempt:
+                if on_retry is not None:
+                    on_retry()
+                await asyncio.sleep(GEMINI_RETRY_DELAYS[attempt - 1])
+            # Models take turns: when one is overloaded the other often is not.
+            selected_model = models[attempt % len(models)]
+            payload = {
+                "model": selected_model,
+                "input": input_items,
+                "store": False,
+                "generation_config": {"thinking_level": "low"},
+                "response_format": {
+                    "type": "text",
+                    "mime_type": "application/json",
+                    "schema": FormAnalysisModelOutput.model_json_schema(),
+                },
+            }
+            started = time.monotonic()
+            try:
+                response = await client.post(
+                    f"{GEMINI_API_ROOT}/interactions",
+                    headers={"x-goog-api-key": settings.gemini_api_key},
+                    json=payload,
+                )
+            except httpx.ReadTimeout as exc:
+                logger.warning("Gemini form analysis timed out: model=%s", selected_model)
+                raise ApiError(ErrorCode.ANALYSIS_TIMEOUT) from exc
+            except httpx.HTTPError as exc:
+                response = None
+                logger.warning(
+                    "Gemini form analysis attempt %d failed: model=%s error=%s",
+                    attempt + 1, selected_model, type(exc).__name__,
+                )
+                continue
+            if response.status_code < 400:
+                break
+            provider_detail = _provider_message(response)
+            logger.warning(
+                "Gemini form analysis attempt %d failed: model=%s status=%s seconds=%.0f",
+                attempt + 1, selected_model, response.status_code, time.monotonic() - started,
+            )
+            if _model_unavailable(response.status_code, provider_detail):
+                logger.error("Gemini model %s is not available; change GEMINI_MODEL", selected_model)
+                models = [model for model in models if model != selected_model]
+                if not models:
+                    raise ApiError(ErrorCode.FEATURE_UNAVAILABLE)
+            elif response.status_code not in GEMINI_BUSY_STATUSES:
+                break
+
     if response is None:
         raise ApiError(ErrorCode.ANALYSIS_BUSY)
     if response.status_code >= 400:
-        try:
-            provider_detail = response.json().get("error", {}).get("message", "")
-        except (ValueError, AttributeError):
-            provider_detail = ""
         lower_detail = provider_detail.casefold()
         if video_url and response.status_code in {400, 403, 404} and any(
             phrase in lower_detail
             for phrase in ("youtube", "private video", "not public", "not publicly accessible", "video url")
         ):
             raise ApiError(ErrorCode.VIDEO_NOT_ACCESSIBLE)
-        # Provider text can name internal models, projects and quotas, so clients never get it.
-        logger.warning("Gemini form analysis failed: model=%s status=%s", selected_model, response.status_code)
-        if response.status_code in {429, 500, 502, 503, 504}:
+        if response.status_code in GEMINI_BUSY_STATUSES:
             raise ApiError(ErrorCode.ANALYSIS_BUSY, headers=_retry_after(response))
         raise ApiError(ErrorCode.ANALYSIS_FAILED)
     try:
@@ -527,78 +609,124 @@ async def _analyze_with_gemini(
         range_of_motion = parsed_output.range_of_motion
         feedback = [item[:500] for item in parsed_output.feedback]
     except (KeyError, IndexError, TypeError, ValueError, json.JSONDecodeError) as exc:
+        logger.warning("Gemini form analysis reply was unusable: model=%s error=%s", selected_model, type(exc).__name__)
         raise ApiError(ErrorCode.ANALYSIS_FAILED) from exc
     if not parsed_output.movement_visible:
         raise ApiError(ErrorCode.MOVEMENT_NOT_VISIBLE)
     return score, range_of_motion, feedback, selected_model
 
 
-async def _upload_gemini_video(video_bytes: bytes, mime_type: str) -> tuple[str, str]:
-    settings = get_settings()
-    api_key = settings.gemini_api_key
-    upload_headers = {
-        "x-goog-api-key": api_key,
-        "X-Goog-Upload-Protocol": "resumable",
-        "X-Goog-Upload-Command": "start",
-        "X-Goog-Upload-Header-Content-Length": str(len(video_bytes)),
-        "X-Goog-Upload-Header-Content-Type": mime_type,
-        "Content-Type": "application/json",
-    }
+def _provider_message(response: httpx.Response) -> str:
+    """Only for choosing an error code: it can name internal models, projects and quotas."""
     try:
-        async with httpx.AsyncClient(timeout=90.0) as client:
-            started = await client.post(
-                f"https://generativelanguage.googleapis.com/upload/v1beta/files",
-                headers=upload_headers,
-                json={"file": {"display_name": "fitness-form-analysis"}},
-            )
-            if started.status_code >= 400:
-                raise _gemini_upload_error(started)
-            upload_url = started.headers.get("x-goog-upload-url")
-            if not upload_url:
-                raise ApiError(ErrorCode.ANALYSIS_FAILED)
-            uploaded = await client.post(
-                upload_url,
-                headers={
-                    "Content-Length": str(len(video_bytes)),
-                    "X-Goog-Upload-Offset": "0",
-                    "X-Goog-Upload-Command": "upload, finalize",
-                },
-                content=video_bytes,
-            )
-            if uploaded.status_code >= 400:
-                raise _gemini_upload_error(uploaded)
-            file_data = uploaded.json().get("file", uploaded.json())
-            file_name = file_data.get("name")
-            file_uri = file_data.get("uri")
-            if not file_name or not file_uri:
-                raise ApiError(ErrorCode.ANALYSIS_FAILED)
+        return str(response.json().get("error", {}).get("message", ""))
+    except (ValueError, AttributeError):
+        return ""
 
-            ready = False
+
+def _model_unavailable(status_code: int, provider_detail: str) -> bool:
+    """Google retires models; the API then answers 404 naming the model."""
+    return status_code == 404 and "model" in provider_detail.casefold()
+
+
+async def _upload_gemini_video(
+    video_bytes: bytes, mime_type: str, on_retry: Callable[[], None] | None = None
+) -> tuple[str, str]:
+    """Upload the video, retrying while Google is busy, and wait until it is ready."""
+    async with httpx.AsyncClient(timeout=90.0) as client:
+        for attempt in range(1 + len(GEMINI_RETRY_DELAYS)):
+            if attempt:
+                if on_retry is not None:
+                    on_retry()
+                await asyncio.sleep(GEMINI_RETRY_DELAYS[attempt - 1])
             try:
-                for _ in range(30):
-                    state = file_data.get("state")
-                    if state == "ACTIVE":
-                        ready = True
-                        return file_uri, file_name
-                    if state == "FAILED":
-                        raise ApiError(ErrorCode.ANALYSIS_FAILED)
-                    await asyncio.sleep(2)
-                    file_response = await client.get(
-                        f"{GEMINI_API_ROOT}/{file_name}",
-                        headers={"x-goog-api-key": api_key},
-                    )
-                    if file_response.status_code >= 400:
-                        raise _gemini_upload_error(file_response)
-                    file_data = file_response.json()
-                raise ApiError(ErrorCode.ANALYSIS_TIMEOUT)
-            finally:
-                # The user's video must not outlive a failed analysis.
-                if not ready:
-                    await _delete_gemini_file(file_name, client)
-    except ApiError:
-        raise
-    except (httpx.HTTPError, ValueError) as exc:
+                file_data = await _send_gemini_video(client, video_bytes, mime_type)
+                break
+            except ApiError as exc:
+                if exc.code is not ErrorCode.ANALYSIS_BUSY or attempt == len(GEMINI_RETRY_DELAYS):
+                    raise
+        file_name, file_uri = file_data["name"], file_data["uri"]
+        ready = False
+        try:
+            await _wait_for_gemini_video(client, file_data)
+            ready = True
+        finally:
+            # The user's video must not outlive a failed analysis.
+            if not ready:
+                await _delete_gemini_file(file_name, client)
+        return file_uri, file_name
+
+
+async def _send_gemini_video(client: httpx.AsyncClient, video_bytes: bytes, mime_type: str) -> dict[str, Any]:
+    try:
+        started = await client.post(
+            "https://generativelanguage.googleapis.com/upload/v1beta/files",
+            headers={
+                "x-goog-api-key": get_settings().gemini_api_key,
+                "X-Goog-Upload-Protocol": "resumable",
+                "X-Goog-Upload-Command": "start",
+                "X-Goog-Upload-Header-Content-Length": str(len(video_bytes)),
+                "X-Goog-Upload-Header-Content-Type": mime_type,
+                "Content-Type": "application/json",
+            },
+            json={"file": {"display_name": "fitness-form-analysis"}},
+        )
+        if started.status_code >= 400:
+            raise _gemini_upload_error(started)
+        upload_url = started.headers.get("x-goog-upload-url")
+        if not upload_url:
+            raise ApiError(ErrorCode.ANALYSIS_FAILED)
+        uploaded = await client.post(
+            upload_url,
+            headers={
+                "Content-Length": str(len(video_bytes)),
+                "X-Goog-Upload-Offset": "0",
+                "X-Goog-Upload-Command": "upload, finalize",
+            },
+            content=video_bytes,
+        )
+        if uploaded.status_code >= 400:
+            raise _gemini_upload_error(uploaded)
+        file_data = uploaded.json().get("file", uploaded.json())
+    except httpx.HTTPError as exc:
+        logger.warning("Gemini video upload failed: %s", type(exc).__name__)
+        raise ApiError(ErrorCode.ANALYSIS_BUSY) from exc
+    except ValueError as exc:
         raise ApiError(ErrorCode.ANALYSIS_FAILED) from exc
+    if not file_data.get("name") or not file_data.get("uri"):
+        raise ApiError(ErrorCode.ANALYSIS_FAILED)
+    return file_data
+
+
+async def _wait_for_gemini_video(client: httpx.AsyncClient, file_data: dict[str, Any]) -> None:
+    """Returns once Google has processed the video; a few failed checks in a row are tolerated."""
+    url = f"{GEMINI_API_ROOT}/{file_data['name']}"
+    state = file_data.get("state")
+    failed_checks = 0
+    for _ in range(GEMINI_PROCESSING_POLLS):
+        if state == "ACTIVE":
+            return
+        if state == "FAILED":
+            logger.warning("Gemini could not process the uploaded video")
+            raise ApiError(ErrorCode.ANALYSIS_FAILED)
+        await asyncio.sleep(GEMINI_PROCESSING_POLL_SECONDS)
+        try:
+            response = await client.get(url, headers={"x-goog-api-key": get_settings().gemini_api_key})
+            if response.status_code >= 400:
+                error = _gemini_upload_error(response)
+            else:
+                state = response.json().get("state")
+                failed_checks = 0
+                continue
+        except httpx.HTTPError as exc:
+            logger.warning("Gemini video status check failed: %s", type(exc).__name__)
+            error = ApiError(ErrorCode.ANALYSIS_BUSY)
+        except ValueError:
+            error = ApiError(ErrorCode.ANALYSIS_FAILED)
+        failed_checks += 1
+        if error.code is not ErrorCode.ANALYSIS_BUSY or failed_checks > 3:
+            raise error
+    raise ApiError(ErrorCode.ANALYSIS_TIMEOUT)
 
 
 def _retry_after(response: httpx.Response) -> dict[str, str] | None:
@@ -608,7 +736,7 @@ def _retry_after(response: httpx.Response) -> dict[str, str] | None:
 
 def _gemini_upload_error(response: httpx.Response) -> ApiError:
     logger.warning("Gemini video upload failed with status=%s", response.status_code)
-    if response.status_code in {429, 503}:
+    if response.status_code in GEMINI_BUSY_STATUSES:
         return ApiError(ErrorCode.ANALYSIS_BUSY, headers=_retry_after(response))
     return ApiError(ErrorCode.ANALYSIS_FAILED)
 
@@ -631,38 +759,87 @@ async def _delete_gemini_file(file_name: str, client: httpx.AsyncClient | None =
         return
 
 
-@router.post("/analyze-form", response_model=FormAnalysisResponse)
-async def analyze_form(
-    current_user: Annotated[str, Depends(get_current_user)],
-    exercise: Annotated[str, Form(min_length=1, max_length=100)],
-    video: Annotated[UploadFile | None, File()] = None,
-    video_url: Annotated[str | None, Form()] = None,
-) -> FormAnalysisResponse:
-    """Analyze an uploaded clip or a public YouTube URL without retaining the video."""
-    del current_user  # Authentication is required even though the model call is stateless.
+async def _form_check_input(
+    exercise: str, video: UploadFile | None, video_url: str | None
+) -> tuple[str, bytes | None, str | None]:
+    """The exercise, and for an upload its bytes and type; rejects bad input before any work."""
     exercise = exercise.strip()
     if not exercise:
         raise ApiError(ErrorCode.VALIDATION_ERROR)
     if bool(video) == bool(video_url):
         raise ApiError(ErrorCode.VIDEO_REQUIRED)
-
-    video_bytes = None
-    mime_type = None
-    if video is not None:
-        mime_type = _video_mime_type(video)
-        video_bytes = await video.read(GEMINI_VIDEO_LIMIT + 1)
-        if len(video_bytes) > GEMINI_VIDEO_LIMIT:
-            raise ApiError(ErrorCode.VIDEO_TOO_LARGE)
-    else:
+    if video is None:
         _youtube_video_uri(video_url or "")
+        return exercise, None, None
+    mime_type = _video_mime_type(video)
+    video_bytes = await video.read(GEMINI_VIDEO_LIMIT + 1)
+    if len(video_bytes) > GEMINI_VIDEO_LIMIT:
+        raise ApiError(ErrorCode.VIDEO_TOO_LARGE)
+    return exercise, video_bytes, mime_type
 
-    score, range_of_motion, feedback, model = await _analyze_with_gemini(
-        exercise, video_bytes, mime_type, video_url
-    )
+
+def _form_analysis_response(
+    exercise: str, analysis: tuple[float, float, list[str], str]
+) -> FormAnalysisResponse:
+    score, range_of_motion, feedback, model = analysis
     return FormAnalysisResponse(
         exercise=exercise,
         form_score=round(score, 2),
         range_of_motion=round(range_of_motion, 2),
         feedback=feedback,
         model=model,
+    )
+
+
+def _form_check_status(check: form_checks.FormCheck[FormAnalysisResponse]) -> FormCheckStatusResponse:
+    return FormCheckStatusResponse(
+        id=check.id, status=check.status, result=check.result, error_code=check.error
+    )
+
+
+@router.post("/form-checks", response_model=FormCheckStatusResponse, status_code=202)
+async def start_form_check(
+    current_user: Annotated[str, Depends(get_current_user)],
+    exercise: Annotated[str, Form(min_length=1, max_length=100)],
+    video: Annotated[UploadFile | None, File()] = None,
+    video_url: Annotated[str | None, Form()] = None,
+) -> FormCheckStatusResponse:
+    """Start analyzing a clip or public YouTube video; poll `GET /ai/form-checks/{id}` for the outcome.
+
+    Starting another check drops the user's previous one.
+    """
+    exercise, video_bytes, mime_type = await _form_check_input(exercise, video, video_url)
+
+    async def analyze(check: form_checks.FormCheck[FormAnalysisResponse]) -> FormAnalysisResponse:
+        return _form_analysis_response(
+            exercise,
+            await _analyze_with_gemini(
+                exercise, video_bytes, mime_type, video_url, on_retry=check.mark_retrying
+            ),
+        )
+
+    return _form_check_status(form_checks.start(current_user, analyze))
+
+
+@router.get("/form-checks/{check_id}", response_model=FormCheckStatusResponse)
+async def get_form_check(
+    check_id: str,
+    current_user: Annotated[str, Depends(get_current_user)],
+) -> FormCheckStatusResponse:
+    """How a form check is going. A failed analysis is a 200 with `status: failed` and `error_code`."""
+    return _form_check_status(form_checks.get(current_user, check_id))
+
+
+@router.post("/analyze-form", response_model=FormAnalysisResponse, deprecated=True)
+async def analyze_form(
+    current_user: Annotated[str, Depends(get_current_user)],
+    exercise: Annotated[str, Form(min_length=1, max_length=100)],
+    video: Annotated[UploadFile | None, File()] = None,
+    video_url: Annotated[str | None, Form()] = None,
+) -> FormAnalysisResponse:
+    """Analyze a clip in one long request. For app versions from before `/ai/form-checks`."""
+    del current_user  # Authentication is required even though the model call is stateless.
+    exercise, video_bytes, mime_type = await _form_check_input(exercise, video, video_url)
+    return _form_analysis_response(
+        exercise, await _analyze_with_gemini(exercise, video_bytes, mime_type, video_url)
     )
