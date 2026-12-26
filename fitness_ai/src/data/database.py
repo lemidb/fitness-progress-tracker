@@ -76,7 +76,11 @@ def get_engine() -> AsyncEngine:
             raise RuntimeError(str(exc)) from exc
         connect_args = (
             {
+                # The pooler can run each transaction on a different server connection,
+                # where a cached statement doesn't exist. asyncpg and SQLAlchemy each
+                # keep their own cache, and both must be off.
                 "statement_cache_size": 0,
+                "prepared_statement_cache_size": 0,
                 "prepared_statement_name_func": lambda: f"__asyncpg_{uuid4()}__",
             }
             if async_url.host and ("supabase" in async_url.host or "pooler" in async_url.host)
