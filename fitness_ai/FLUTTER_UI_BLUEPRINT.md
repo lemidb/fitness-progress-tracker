@@ -462,7 +462,7 @@ Phase 2 backend contracts are available. Keep Phase 1 scope as specified above; 
 - Send multipart form data with `exercise` and exactly one of `video` or `video_url`.
 - Phone/local video uploads are limited to 100 MB and accepted formats are MP4, MPEG, MOV, AVI, FLV, MPG, WebM, WMV, and 3GPP. Uploaded files are passed to Gemini Files API and deleted after analysis.
 - URL mode supports public YouTube URLs only. Private or unlisted links cannot be accessed by Gemini; tell the user to choose the local upload option instead. Handle 413 (over 100 MB), 415 (unsupported video type), 422 (invalid source), 503 (model not configured), and 502 (provider failure) with actionable messages.
-- FastAPI requires server-only `GEMINI_API_KEY`; `GEMINI_MODEL` defaults to `gemini-2.5-flash`. Never put the key in Flutter or return it in errors/logs. Model-generated form observations are not medical advice.
+- FastAPI requires server-only `GEMINI_API_KEY`; `GEMINI_MODEL` defaults to `gemini-3.8-flash`. Never put the key in Flutter or return it in errors/logs. Model-generated form observations are not medical advice.
 
 Calendar Phase 2 endpoints are `GET/POST /api/v1/calendar/events`, `POST /api/v1/calendar/sync`, and `GET /api/v1/auth/connections`. Calendar and AI endpoints require the current Supabase access token.
 

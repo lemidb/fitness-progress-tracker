@@ -59,6 +59,7 @@ class ErrorCode(str, Enum):
     ANALYSIS_BUSY = "analysis_busy"
     ANALYSIS_FAILED = "analysis_failed"
     ANALYSIS_TIMEOUT = "analysis_timeout"
+    ANALYSIS_INTERRUPTED = "analysis_interrupted"
 
 
 ERROR_CATALOG: dict[ErrorCode, tuple[int, str]] = {
@@ -70,6 +71,7 @@ ERROR_CATALOG: dict[ErrorCode, tuple[int, str]] = {
     ErrorCode.WORKOUT_NOT_FOUND: (404, "Workout not found."),
     ErrorCode.EXERCISE_NOT_FOUND: (404, "Exercise not found."),
     ErrorCode.NO_EXERCISE_HISTORY: (404, "No workout history found for this exercise."),
+    ErrorCode.ANALYSIS_INTERRUPTED: (404, "The analysis stopped before it finished."),
     ErrorCode.METHOD_NOT_ALLOWED: (405, "Method not allowed."),
     ErrorCode.CONFLICT: (409, "This conflicts with existing data."),
     ErrorCode.EXERCISE_EXISTS: (409, "You already have an exercise with this name."),

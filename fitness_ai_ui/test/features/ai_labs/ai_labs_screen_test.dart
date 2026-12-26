@@ -72,11 +72,19 @@ class _Video extends VideoPlayerPlatform {
 class _Repository extends Fake implements AiLabsRepository {
   late Completer<FormCheckResult> answer;
   void Function(double)? onUpload;
+  void Function()? onRetrying;
   int calls = 0;
 
   @override
-  Future<FormCheckResult> analyzeForm(String exercise, Clip clip, {void Function(double)? onUpload}) {
+  Future<FormCheckResult> analyzeForm(
+    String exercise,
+    Clip clip, {
+    void Function(double)? onUpload,
+    void Function()? onRetrying,
+    bool Function()? isCancelled,
+  }) {
     calls++;
+    this.onRetrying = onRetrying;
     answer = Completer();
     this.onUpload = onUpload;
     return answer.future;
@@ -216,6 +224,31 @@ void main() {
     await tester.pump();
     expect(repository.calls, 2);
     expect(find.byType(AnalyzingCard), findsOneWidget);
+  });
+
+  testWidgets('a long wait shows it is still working, then says why it failed', (tester) async {
+    await open(tester, textScale: 1.6);
+    await pick(tester);
+    await tester.tap(find.text('Analyze form'));
+    await tester.pump();
+    repository.onUpload!(1);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.textContaining('a minute or two'), findsOneWidget);
+    repository.onRetrying!();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('The AI is busy, so we\'re trying again'), findsOneWidget);
+    for (var i = 0; i < 180; i++) {
+      await tester.pump(const Duration(seconds: 1));
+    }
+    expect(find.textContaining('3:0'), findsOneWidget);
+    expect(find.textContaining('still being processed'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    repository.answer.completeError(const AppException(code: 'analysis_busy'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byType(AnalyzingCard), findsNothing);
+    expect(find.textContaining('high demand').hitTestable(), findsOneWidget);
   });
 
   testWidgets('an incomplete YouTube link is explained and cannot be analyzed', (tester) async {

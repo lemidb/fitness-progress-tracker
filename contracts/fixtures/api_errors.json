@@ -15,6 +15,10 @@
     "detail": "The video could not be analyzed.",
     "status": 502
   },
+  "analysis_interrupted": {
+    "detail": "The analysis stopped before it finished.",
+    "status": 404
+  },
   "analysis_timeout": {
     "detail": "The video took too long to process. Try a shorter clip.",
     "status": 504

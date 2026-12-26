@@ -34,7 +34,8 @@ USER appuser
 
 EXPOSE 8000
 
-CMD ["uvicorn", "src.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "2"]
+# One worker: running form checks are kept in memory (src/core/services/form_checks.py).
+CMD ["uvicorn", "src.main:app", "--host", "0.0.0.0", "--port", "8000"]
 
 # ── Stage 4: dev (hot-reload) ─────────────────────────────────────────────────
 FROM runtime AS dev

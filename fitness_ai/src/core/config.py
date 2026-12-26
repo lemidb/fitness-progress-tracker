@@ -41,7 +41,7 @@ class Settings(BaseSettings):
     # ── AI ───────────────────────────────────────────────────────────────────
     openai_api_key: str = ""
     gemini_api_key: str = ""
-    gemini_model: str = "gemini-2.5-flash"
+    gemini_model: str = "gemini-3.8-flash"
     gemini_fallback_model: str = "gemini-3.5-flash-lite"
     gemini_mock_mode: bool = False
     model_path: str = "models/"

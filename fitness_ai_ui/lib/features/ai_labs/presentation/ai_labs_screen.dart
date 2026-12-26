@@ -32,6 +32,7 @@ class _AiLabsScreenState extends ConsumerState<AiLabsScreen> with SingleTickerPr
   final _urlController = TextEditingController();
   final _clipController = ClipController();
   final _uploadProgress = ValueNotifier<double?>(null);
+  final _retrying = ValueNotifier(false);
   final _imagePicker = ImagePicker();
 
   FileClip? _file;
@@ -48,6 +49,7 @@ class _AiLabsScreenState extends ConsumerState<AiLabsScreen> with SingleTickerPr
     _tabController.dispose();
     _urlController.dispose();
     _uploadProgress.dispose();
+    _retrying.dispose();
     super.dispose();
   }
 
@@ -83,6 +85,7 @@ class _AiLabsScreenState extends ConsumerState<AiLabsScreen> with SingleTickerPr
     if (exercise == null || clip == null || _isLoading) return;
     FocusManager.instance.primaryFocus?.unfocus();
     _uploadProgress.value = clip is FileClip ? 0 : null;
+    _retrying.value = false;
     setState(() {
       _isLoading = true;
       _error = null;
@@ -94,11 +97,16 @@ class _AiLabsScreenState extends ConsumerState<AiLabsScreen> with SingleTickerPr
         onUpload: (sent) {
           if (mounted) _uploadProgress.value = sent < 1 ? sent : null;
         },
+        onRetrying: () {
+          if (mounted) _retrying.value = true;
+        },
+        isCancelled: () => !mounted,
       );
       if (mounted) setState(() => _result = result);
     } catch (e, st) {
+      if (!mounted) return;
       logError(e, st, context: 'Form analysis failed');
-      if (mounted) setState(() => _error = userMessage(e, action: 'analyze this video'));
+      setState(() => _error = userMessage(e, action: 'analyze this video'));
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -160,7 +168,11 @@ class _AiLabsScreenState extends ConsumerState<AiLabsScreen> with SingleTickerPr
             key: ValueKey((_isLoading, result != null)),
             padding: const EdgeInsets.all(16),
             child: _isLoading
-                ? AnalyzingCard(exerciseName: exercise?.name ?? '', uploadProgress: _uploadProgress)
+                ? AnalyzingCard(
+                    exerciseName: exercise?.name ?? '',
+                    uploadProgress: _uploadProgress,
+                    retrying: _retrying,
+                  )
                 : result != null
                     ? FormResultView(result: result, onSeek: _clipController.playFrom)
                     : _buildSetup(context, exercise, clip),

@@ -234,7 +234,7 @@ void main() {
   test('a form upload is sent again after the token is refreshed', () async {
     var calls = 0;
     final server = _Server((_, _) => ++calls == 1 ? _json({'detail': 'expired'}, 401) : _json({'form_score': 8}));
-    final result = await server.api().analyzeForm('Squat', videoUrl: 'https://youtu.be/abc');
+    final result = await server.api().startFormCheck('Squat', videoUrl: 'https://youtu.be/abc');
     expect(result, {'form_score': 8});
     expect(server.bodies, everyElement(contains('https://youtu.be/abc')));
     expect(server.requests.last.headers[Headers.contentTypeHeader], contains('multipart/form-data'));

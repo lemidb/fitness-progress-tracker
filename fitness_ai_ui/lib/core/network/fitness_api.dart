@@ -136,7 +136,8 @@ class FitnessApi {
     return TrainingAnalysisResponse.fromJson(data as Map<String, dynamic>);
   }
 
-  Future<dynamic> analyzeForm(
+  /// Sends the clip and starts its analysis; [formCheck] tells how it is going.
+  Future<dynamic> startFormCheck(
     String exercise, {
     String? videoUrl,
     String? filePath,
@@ -151,14 +152,14 @@ class FitnessApi {
         formData.files.add(MapEntry('video', await MultipartFile.fromFile(filePath)));
       }
       
-      // Upload + provider processing can take minutes; keep the default 60 s for everything else.
+      // A large clip on a slow connection takes minutes to send.
       final response = await _dio.post<dynamic>(
-        '/api/v1/ai/analyze-form',
+        '/api/v1/ai/form-checks',
         data: formData,
         onSendProgress: onUpload,
         options: Options(
-          sendTimeout: const Duration(minutes: 3),
-          receiveTimeout: const Duration(minutes: 4),
+          sendTimeout: const Duration(minutes: 15),
+          receiveTimeout: const Duration(seconds: 90),
         ),
       );
       return response.data;
@@ -166,6 +167,8 @@ class FitnessApi {
       throw mapDioError(error);
     }
   }
+
+  Future<dynamic> formCheck(String id) => _get('/api/v1/ai/form-checks/$id');
 
   Future<String> exportWorkouts({String? startAt, String? endAt, String format = 'json'}) async {
     final query = <String, dynamic>{'format': format};
