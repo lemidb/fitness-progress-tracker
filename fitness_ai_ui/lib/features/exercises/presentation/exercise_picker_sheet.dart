@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/errors/error_messages.dart';
 import '../../../core/models/exercise.dart';
 import '../../../core/formatting/icon_utils.dart';
 import '../data/exercise_repository.dart';
@@ -108,7 +109,7 @@ class _ExercisePickerSheetState extends ConsumerState<ExercisePickerSheet> {
                       Icon(Icons.cloud_off, size: 48, color: theme.colorScheme.error),
                       const SizedBox(height: 16),
                       Text(
-                        'Couldn\'t load the exercise library.\n${e.toString().replaceAll('Exception: ', '')}',
+                        userMessage(e, action: 'load the exercise library'),
                         textAlign: TextAlign.center,
                         style: theme.textTheme.bodyMedium,
                       ),

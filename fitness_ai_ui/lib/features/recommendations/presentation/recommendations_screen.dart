@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/errors/error_messages.dart';
 import '../../../theme/app_theme.dart';
 import '../application/recommendations_provider.dart';
 import '../data/recommendation_dtos.dart';
@@ -95,14 +96,14 @@ class _GoalRecommendationsScreenState extends ConsumerState<GoalRecommendationsS
                       Icon(Icons.error_outline, size: 48, color: theme.colorScheme.error),
                       const SizedBox(height: 16),
                       Text(
-                        'Failed to load recommendations',
+                        'Couldn\'t load your recommendations',
                         style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
                       ),
                       const SizedBox(height: 8),
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 32),
                         child: Text(
-                          e.toString().replaceAll('Exception: ', ''),
+                          userMessage(e),
                           style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                           textAlign: TextAlign.center,
                         ),

@@ -5,6 +5,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../core/errors/error_log.dart';
+import '../../core/errors/error_messages.dart';
+import '../../core/errors/error_snack_bar.dart';
 import '../../core/formatting/icon_utils.dart';
 import '../../core/formatting/units.dart';
 import '../profile/application/profile_provider.dart';
@@ -68,8 +71,9 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
       await ref.read(historyRepositoryProvider).deleteSession(session.id);
       if (mounted) refreshWorkoutData(ref);
       messenger.showSnackBar(const SnackBar(content: Text('Session deleted.')));
-    } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text('Couldn\'t delete the session. $e')));
+    } catch (e, st) {
+      logError(e, st, context: 'Deleting a session failed');
+      showErrorSnackBar(messenger, userMessage(e, action: 'delete this session'));
     }
   }
 
@@ -158,7 +162,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                 child: _StateMessage(
                   icon: Icons.cloud_off,
                   title: 'Couldn\'t load your history',
-                  body: e.toString().replaceAll('Exception: ', ''),
+                  body: userMessage(e),
                   actionLabel: 'Retry',
                   onAction: () => ref.invalidate(workoutHistoryProvider),
                 ),

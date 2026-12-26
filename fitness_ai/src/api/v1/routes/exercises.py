@@ -3,12 +3,13 @@ from __future__ import annotations
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, Query, status
 from fastapi.responses import Response
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.api.middleware.auth import get_current_user
+from src.core.errors import ApiError, ErrorCode
 from src.core.models.domain import ExerciseType, MuscleGroup
 from src.core.models.workout_schemas import ExerciseCreateRequest, ExerciseResponse
 from src.data.database import get_db
@@ -67,7 +68,7 @@ async def create_exercise(
         )
     )
     if existing.scalar_one_or_none() is not None:
-        raise HTTPException(status_code=409, detail="You already have an exercise with this name")
+        raise ApiError(ErrorCode.EXERCISE_EXISTS)
 
     exercise = Exercise(
         id=f"custom-{uuid.uuid4()}",
@@ -100,7 +101,7 @@ async def get_exercise(
     )
     exercise = result.scalar_one_or_none()
     if exercise is None:
-        raise HTTPException(status_code=404, detail="Exercise not found")
+        raise ApiError(ErrorCode.EXERCISE_NOT_FOUND)
     return _serialize(exercise)
 
 
@@ -120,7 +121,7 @@ async def delete_exercise(
     )
     exercise = result.scalar_one_or_none()
     if exercise is None:
-        raise HTTPException(status_code=404, detail="Custom exercise not found")
+        raise ApiError(ErrorCode.EXERCISE_NOT_FOUND)
     await db.delete(exercise)
     await db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)

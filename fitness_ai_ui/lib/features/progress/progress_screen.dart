@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../core/errors/error_messages.dart';
 import '../../core/errors/app_exception.dart';
 import '../../core/formatting/icon_utils.dart';
 import '../../core/formatting/units.dart';
@@ -107,7 +108,7 @@ class ProgressScreen extends ConsumerWidget {
                           key: const ValueKey('error'),
                           icon: Icons.cloud_off,
                           title: 'Couldn\'t load progress',
-                          body: e.toString(),
+                          body: userMessage(e),
                           actionLabel: 'Retry',
                           onAction: () => ref.invalidate(exerciseProgressProvider),
                         );

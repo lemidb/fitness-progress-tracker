@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/errors/app_exception.dart';
+import '../../core/errors/error_log.dart';
+import '../../core/errors/error_messages.dart';
+import '../../core/errors/error_snack_bar.dart';
 import '../../core/formatting/units.dart';
 import '../../core/models/workout.dart';
 import '../exercises/presentation/exercise_picker_sheet.dart';
@@ -269,25 +272,18 @@ class LogWorkoutScreen extends ConsumerWidget {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          InkWell(
-            onTap: () => showExercisePicker(context),
-            borderRadius: BorderRadius.circular(24),
-            child: AppGymImage(
-              assetPath: AppAssets.workoutHeader,
-              height: 250,
+          Card(
+            clipBehavior: Clip.antiAlias,
+            shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(24),
-              fallbackIcon: Icons.add_task,
-              fallbackGradientColors: [
-                theme.colorScheme.surfaceContainerHighest,
-                theme.colorScheme.surface,
-              ],
+              side: BorderSide(color: theme.colorScheme.primary, width: 2),
+            ),
+            child: InkWell(
+              onTap: () => showExercisePicker(context),
               child: Container(
+                width: double.infinity,
+                constraints: const BoxConstraints(minHeight: 250),
                 padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(24),
-                  border: Border.all(color: theme.colorScheme.primary, width: 2),
-                  color: theme.colorScheme.scrim.withValues(alpha: 0.4),
-                ),
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   mainAxisSize: MainAxisSize.min,
@@ -300,13 +296,14 @@ class LogWorkoutScreen extends ConsumerWidget {
                     const SizedBox(height: 16),
                     Text(
                       'Start your workout',
-                      style: theme.textTheme.headlineSmall?.copyWith(color: AppTheme.darkText, fontWeight: FontWeight.bold),
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
                     ),
                     const SizedBox(height: 8),
                     Text(
                       'Tap to pick your first exercise from the library.',
                       textAlign: TextAlign.center,
-                      style: theme.textTheme.bodyMedium?.copyWith(color: AppTheme.darkText.withValues(alpha: 0.85)),
+                      style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                     ),
                   ],
                 ),
@@ -347,14 +344,26 @@ class LogWorkoutScreen extends ConsumerWidget {
           backgroundColor: AppTheme.successEmerald,
         ),
       );
-    } catch (e) {
+    } catch (e, st) {
+      logError(e, st, context: 'Saving a workout failed');
       if (!context.mounted) return;
       notifier.endSave();
-      // After a dropped connection the server may still have saved the workout.
-      final message = e is NetworkException
-          ? 'Couldn\'t confirm the save. Check History before trying again.'
-          : 'Couldn\'t save. $e';
-      messenger.showSnackBar(SnackBar(content: Text(message), backgroundColor: AppTheme.errorRose));
+      // The draft is untouched. After a dropped connection the server may still have
+      // saved the workout, so don't offer a retry that could log it twice.
+      final unconfirmed = e is AppException && e.outcomeUnknown;
+      showErrorSnackBar(
+        messenger,
+        userMessage(
+          e,
+          action: 'save your workout',
+          unconfirmed: 'Couldn\'t confirm the save. Check History before trying again.',
+        ),
+        onRetry: unconfirmed || single
+            ? null
+            : () {
+                if (context.mounted) _save(context, ref);
+              },
+      );
     }
   }
 

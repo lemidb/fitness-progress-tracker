@@ -6,7 +6,6 @@ from collections.abc import AsyncGenerator
 from uuid import uuid4
 
 import asyncpg
-from fastapi import HTTPException, status
 from sqlalchemy import text
 from sqlalchemy.engine import URL, make_url
 from sqlalchemy.exc import SQLAlchemyError
@@ -19,6 +18,7 @@ from sqlalchemy.ext.asyncio import (
 from sqlalchemy.orm import DeclarativeBase
 
 from src.core.config import get_settings
+from src.core.errors import ApiError, ErrorCode
 
 logger = logging.getLogger(__name__)
 
@@ -98,10 +98,7 @@ async def get_db() -> AsyncGenerator[AsyncSession, None]:
         get_engine()
     except RuntimeError as exc:
         logger.error("Database configuration is missing or invalid")
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="The database is not configured",
-        ) from exc
+        raise ApiError(ErrorCode.DATABASE_UNAVAILABLE) from exc
     assert session_factory is not None
     async with session_factory() as session:
         yield session

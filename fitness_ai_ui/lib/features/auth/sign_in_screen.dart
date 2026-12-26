@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../core/errors/error_log.dart';
+import '../../core/errors/error_messages.dart';
 import '../../core/auth/google_sign_in.dart';
 import 'google_sign_in_button.dart';
 
@@ -49,15 +51,9 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
         email: _emailController.text.trim(),
         password: _passwordController.text,
       );
-    } on AuthException catch (e) {
-      if (!mounted) return;
-      setState(() => _errorMessage = e.message);
-      _showErrorSnackBar(e.message);
-    } catch (e) {
-      if (!mounted) return;
-      const msg = 'An unexpected error occurred. Please try again.';
-      setState(() => _errorMessage = msg);
-      _showErrorSnackBar(msg);
+    } catch (e, st) {
+      logError(e, st, context: 'Sign-in failed');
+      if (mounted) setState(() => _errorMessage = userMessage(e, action: 'sign you in'));
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -69,29 +65,11 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
     await ref.read(googleSignInProvider.notifier).start();
   }
 
-  void _showErrorSnackBar(String message) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).hideCurrentSnackBar();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Row(
-          children: [
-            const Icon(Icons.error_outline, color: Colors.white, size: 20),
-            const SizedBox(width: 10),
-            Expanded(child: Text(message, style: const TextStyle(color: Colors.white))),
-          ],
-        ),
-        backgroundColor: Theme.of(context).colorScheme.error,
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      ),
-    );
-  }
-
   Future<void> _showForgotPasswordDialog() async {
     final resetEmailController = TextEditingController(text: _emailController.text.trim());
     final resetFormKey = GlobalKey<FormState>();
     bool isSubmitting = false;
+    String? resetError;
 
     await showDialog(
       context: context,
@@ -116,9 +94,11 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                     controller: resetEmailController,
                     keyboardType: TextInputType.emailAddress,
                     autofillHints: const [AutofillHints.email],
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       labelText: 'Email Address',
-                      prefixIcon: Icon(Icons.email_outlined),
+                      prefixIcon: const Icon(Icons.email_outlined),
+                      errorText: resetError,
+                      errorMaxLines: 3,
                     ),
                     validator: (value) {
                       final val = value?.trim() ?? '';
@@ -140,7 +120,10 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                     ? null
                     : () async {
                         if (!resetFormKey.currentState!.validate()) return;
-                        setDialogState(() => isSubmitting = true);
+                        setDialogState(() {
+                          isSubmitting = true;
+                          resetError = null;
+                        });
                         try {
                           await Supabase.instance.client.auth.resetPasswordForEmail(
                             resetEmailController.text.trim(),
@@ -154,16 +137,13 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                               ),
                             );
                           }
-                        } on AuthException catch (e) {
-                          setDialogState(() => isSubmitting = false);
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text(e.message), backgroundColor: theme.colorScheme.error),
-                          );
-                        } catch (e) {
-                          setDialogState(() => isSubmitting = false);
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text('Error: $e'), backgroundColor: theme.colorScheme.error),
-                          );
+                        } catch (e, st) {
+                          logError(e, st, context: 'Password reset failed');
+                          if (!ctx.mounted) return;
+                          setDialogState(() {
+                            isSubmitting = false;
+                            resetError = userMessage(e, action: 'send the reset link');
+                          });
                         }
                       },
                 child: isSubmitting

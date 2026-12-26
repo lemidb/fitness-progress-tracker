@@ -301,7 +301,7 @@ def test_private_youtube_provider_error_suggests_local_upload(monkeypatch):
         )
 
     assert error.value.status_code == 422
-    assert "upload a local copy" in error.value.detail
+    assert error.value.code == "video_not_accessible"
 
 
 def test_gemini_service_unavailable_returns_retryable_503(monkeypatch):
@@ -339,7 +339,8 @@ def test_gemini_service_unavailable_returns_retryable_503(monkeypatch):
 
     assert error.value.status_code == 503
     assert error.value.headers == {"Retry-After": "30"}
-    assert "Retry in about 30 seconds" in error.value.detail
+    assert error.value.code == "analysis_busy"
+    assert error.value.headers == {"Retry-After": "30"}
 
 
 def test_gemini_fallback_uses_strict_schema_after_primary_503(monkeypatch):
@@ -484,4 +485,4 @@ def test_form_analysis_mock_mode_is_disabled_in_production(monkeypatch):
         asyncio.run(ai_module._analyze_with_gemini("Squat", b"video", "video/mp4", None))
 
     assert error.value.status_code == 503
-    assert "disabled in production" in error.value.detail
+    assert error.value.code == "feature_unavailable"

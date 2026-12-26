@@ -5,11 +5,12 @@ from datetime import datetime, timedelta, timezone
 from typing import Annotated, Any
 import logging
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.api.middleware.auth import get_current_user
+from src.core.errors import ApiError, ErrorCode
 from src.core.models.phase2_schemas import (
     CalendarEventCreate,
     CalendarEventResponse,
@@ -25,7 +26,7 @@ def _user_uuid(user_id: str) -> uuid.UUID:
     try:
         return uuid.UUID(user_id)
     except ValueError as exc:
-        raise HTTPException(status_code=401, detail="Invalid Supabase user ID") from exc
+        raise ApiError(ErrorCode.SESSION_EXPIRED) from exc
 
 
 def _response(event: CalendarEvent) -> CalendarEventResponse:
@@ -54,7 +55,7 @@ async def get_events(
 ) -> list[CalendarEventResponse]:
     """List only the current user's scheduled events in a bounded time range."""
     if days_ahead not in {7, 14, 30}:
-        raise HTTPException(status_code=422, detail="days_ahead must be 7, 14, or 30")
+        raise ApiError(ErrorCode.VALIDATION_ERROR)
     start = start_at or datetime.now(timezone.utc)
     end = end_at or start + timedelta(days=days_ahead)
     if start.tzinfo is None:
@@ -62,7 +63,7 @@ async def get_events(
     if end.tzinfo is None:
         end = end.replace(tzinfo=timezone.utc)
     if end <= start:
-        raise HTTPException(status_code=422, detail="end_at must be later than start_at")
+        raise ApiError(ErrorCode.INVALID_DATE_RANGE)
 
     result = await db.execute(
         select(CalendarEvent)
@@ -103,10 +104,7 @@ async def create_event(
     except Exception as exc:
         await db.rollback()
         logger.error("Calendar event insert failed for user=%s: %s", current_user, describe_db_error(exc))
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Calendar event could not be saved",
-        ) from exc
+        raise ApiError(ErrorCode.EVENT_SAVE_FAILED) from exc
     return _response(event)
 
 

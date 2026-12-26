@@ -4,6 +4,8 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../core/errors/error_log.dart';
+
 /// The root [ProviderScope], replaced on sign-out and when the account changes.
 ///
 /// Every provider, including cached API data, filters and workout drafts,
@@ -62,6 +64,7 @@ class _AccountScopeState extends State<AccountScope> {
   Widget build(BuildContext context) => ProviderScope(
         key: ValueKey(_generation),
         overrides: widget.overrides,
+        observers: const [ErrorLogObserver()],
         child: widget.child,
       );
 }

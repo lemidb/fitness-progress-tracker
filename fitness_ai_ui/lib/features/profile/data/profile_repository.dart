@@ -1,6 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/providers.dart';
-import '../../../core/network/api_error_parser.dart';
 import 'profile_dtos.dart';
 
 class ProfileRepository {
@@ -17,13 +16,8 @@ class ProfileRepository {
   }
 
   /// Update user profile sending only changed fields via PATCH /api/v1/auth/profile
-  Future<UserProfile> updateProfileChanges(Map<String, dynamic> changes) async {
-    try {
-      final api = ref.read(fitnessApiProvider);
-      return await api.updateProfile(changes);
-    } catch (e) {
-      throw Exception(parseApiError(e));
-    }
+  Future<UserProfile> updateProfileChanges(Map<String, dynamic> changes) {
+    return ref.read(fitnessApiProvider).updateProfile(changes);
   }
 }
 

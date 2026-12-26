@@ -179,7 +179,7 @@ void main() {
       // ignore: invalid_use_of_internal_member
       supabase.auth.notifyException(const AuthException('denied', code: 'access_denied'));
       await _settle();
-      expect(container.read(googleSignInProvider).error, 'Google sign-in was cancelled.');
+      expect(container.read(googleSignInProvider).error, 'Sign-in was cancelled.');
     });
   });
 
@@ -190,7 +190,7 @@ void main() {
     ]);
     addTearDown(container.dispose);
     await container.read(googleSignInProvider.notifier).start();
-    expect(container.read(googleSignInProvider).error, 'Could not open the browser.');
+    expect(container.read(googleSignInProvider).error, 'Couldn\'t sign in with Google right now. Please try again.');
     expect(container.read(googleSignInProvider).isLaunching, isFalse);
   });
 

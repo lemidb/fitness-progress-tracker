@@ -2,24 +2,26 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/errors/app_exception.dart';
+import '../../core/errors/error_log.dart';
+import '../../core/errors/error_messages.dart';
 import '../../core/auth/auth_state.dart';
 import '../../core/providers.dart';
 
-import '../../theme/app_theme.dart';
 import '../history/presentation/export_workout_sheet.dart';
 import 'application/profile_provider.dart';
 
 class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key});
 
-  Future<void> _showDeleteAccountDialog(BuildContext context, WidgetRef ref) async {
+  Future<void> _showDeleteAccountDialog(BuildContext screenContext, WidgetRef ref) async {
     bool isConfirmed = false;
     bool isDeleting = false;
     String? errorMessage;
 
     await showDialog(
-      context: context,
-      barrierDismissible: !isDeleting,
+      context: screenContext,
+      barrierDismissible: false,
       builder: (ctx) {
         return StatefulBuilder(
           builder: (context, setDialogState) {
@@ -132,45 +134,46 @@ class ProfileScreen extends ConsumerWidget {
                             errorMessage = null;
                           });
 
+                          String done;
                           try {
-                            final api = ref.read(fitnessApiProvider);
-                            final res = await api.deleteAccount();
-
-                            if (ctx.mounted) {
-                              Navigator.pop(ctx);
+                            await ref.read(fitnessApiProvider).deleteAccount();
+                            done = 'Your account and its data have been permanently deleted.';
+                          } catch (e, st) {
+                            logError(e, st, context: 'Deleting the account failed');
+                            final message = userMessage(
+                              e,
+                              action: 'delete your account',
+                              unconfirmed: 'Couldn\'t confirm the deletion. Please try again.',
+                            );
+                            if (e is! AppException || e.code != 'account_deletion_incomplete') {
+                              if (!ctx.mounted) return;
+                              setDialogState(() {
+                                isDeleting = false;
+                                errorMessage = message;
+                              });
+                              return;
                             }
-
-                            final msg = res['message'] as String? ?? 'Your account and associated data have been permanently deleted.';
-                            if (context.mounted) {
-                              // Confirmed before signing out, which rebuilds the whole app.
-                              await showDialog<void>(
-                                context: context,
-                                barrierDismissible: false,
-                                builder: (done) => AlertDialog(
-                                  title: const Text('Account deleted'),
-                                  content: Text(msg),
-                                  actions: [
-                                    TextButton(onPressed: () => Navigator.pop(done), child: const Text('OK')),
-                                  ],
-                                ),
-                              );
-                            }
-
-                            // Sign out & clear cached user state
-                            await ref.read(authStateControllerProvider.notifier).signOut();
-                          } catch (e) {
-                            setDialogState(() {
-                              isDeleting = false;
-                              final errStr = e.toString().replaceAll('Exception: ', '');
-                              if (errStr.contains('401')) {
-                                errorMessage = 'Session expired. Please sign in again.';
-                              } else if (errStr.contains('502') || errStr.contains('503')) {
-                                errorMessage = 'Deletion failed or could not be confirmed. Please try again.';
-                              } else {
-                                errorMessage = 'Failed to delete account: $errStr';
-                              }
-                            });
+                            // The account itself is gone, so finish as a deletion.
+                            done = message;
                           }
+
+                          final auth = ref.read(authStateControllerProvider.notifier);
+                          if (ctx.mounted) {
+                            Navigator.pop(ctx);
+                            // Confirmed before signing out, which rebuilds the whole app.
+                            await showDialog<void>(
+                              context: screenContext,
+                              barrierDismissible: false,
+                              builder: (dialog) => AlertDialog(
+                                title: const Text('Account deleted'),
+                                content: Text(done),
+                                actions: [
+                                  TextButton(onPressed: () => Navigator.pop(dialog), child: const Text('OK')),
+                                ],
+                              ),
+                            );
+                          }
+                          await auth.signOut();
                         }
                       : null,
                   style: FilledButton.styleFrom(
@@ -227,75 +230,62 @@ class ProfileScreen extends ConsumerWidget {
               padding: const EdgeInsets.all(16),
               sliver: SliverList(
                 delegate: SliverChildListDelegate([
-                  // Clean Header Banner Card
-                  AppGymImage(
-                    assetPath: AppAssets.profileBanner,
-                    height: 180,
-                    borderRadius: BorderRadius.circular(20),
-                    fallbackIcon: Icons.person_pin,
-                    child: Material(
-                      type: MaterialType.transparency,
-                      child: InkWell(
-                        onTap: () => context.push('/onboarding'),
-                        borderRadius: BorderRadius.circular(20),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(20),
-                            color: Theme.of(context).colorScheme.scrim.withValues(alpha: 0.4),
-                          ),
-                          child: Row(
-                            children: [
-                              CircleAvatar(
-                                radius: 32,
-                                backgroundColor: Theme.of(context).colorScheme.primary,
-                                child: Icon(Icons.person, size: 36, color: Theme.of(context).colorScheme.onPrimary),
-                              ),
-                              const SizedBox(width: 16),
-                              Expanded(
-                                child: Column(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
+                  Card(
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: () => context.push('/onboarding'),
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 20, 8, 20),
+                        child: Row(
+                          children: [
+                            CircleAvatar(
+                              radius: 32,
+                              backgroundColor: Theme.of(context).colorScheme.primary,
+                              child: Icon(Icons.person, size: 36, color: Theme.of(context).colorScheme.onPrimary),
+                            ),
+                            const SizedBox(width: 16),
+                            Expanded(
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    displayName,
+                                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  if (email != null && email.isNotEmpty) ...[
+                                    const SizedBox(height: 2),
                                     Text(
-                                      displayName,
-                                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                                            color: AppTheme.darkText,
-                                            fontWeight: FontWeight.bold,
+                                      email,
+                                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                            color: Theme.of(context).colorScheme.onSurfaceVariant,
                                           ),
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                     ),
-                                    if (email != null && email.isNotEmpty) ...[
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        email,
-                                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                              color: AppTheme.darkText.withValues(alpha: 0.8),
-                                            ),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                    ],
-                                    const SizedBox(height: 6),
-                                    Text(
-                                      'Edit profile',
-                                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                                            fontWeight: FontWeight.bold,
-                                            color: AppTheme.primaryGold,
-                                          ),
-                                    ),
                                   ],
-                                ),
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    'Edit profile',
+                                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                                          fontWeight: FontWeight.bold,
+                                          color: Theme.of(context).colorScheme.onPrimaryContainer,
+                                        ),
+                                  ),
+                                ],
                               ),
-                              IconButton(
-                                icon: const Icon(Icons.edit_outlined, color: AppTheme.darkText),
-                                onPressed: () => context.push('/onboarding'),
-                                tooltip: 'Edit profile',
-                              ),
-                            ],
-                          ),
+                            ),
+                            IconButton(
+                              icon: const Icon(Icons.edit_outlined),
+                              onPressed: () => context.push('/onboarding'),
+                              tooltip: 'Edit profile',
+                            ),
+                          ],
                         ),
                       ),
                     ),
@@ -326,16 +316,26 @@ class ProfileScreen extends ConsumerWidget {
                   ListTile(
                     leading: const Icon(Icons.dark_mode_outlined),
                     title: const Text('Theme'),
-                    trailing: SegmentedButton<ThemeMode>(
-                      segments: const [
-                        ButtonSegment(value: ThemeMode.light, icon: Icon(Icons.light_mode)),
-                        ButtonSegment(value: ThemeMode.system, icon: Icon(Icons.brightness_auto)),
-                        ButtonSegment(value: ThemeMode.dark, icon: Icon(Icons.dark_mode)),
-                      ],
-                      selected: {themeMode},
-                      onSelectionChanged: (Set<ThemeMode> newSelection) {
-                        ref.read(themeModeProvider.notifier).setThemeMode(newSelection.first);
-                      },
+                    subtitle: Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: SegmentedButton<ThemeMode>(
+                        // Fills the row, so all segments get the same width.
+                        expandedInsets: EdgeInsets.zero,
+                        showSelectedIcon: false,
+                        style: SegmentedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(horizontal: 6),
+                          textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                        ),
+                        segments: const [
+                          ButtonSegment(value: ThemeMode.light, label: _SegmentLabel('Light')),
+                          ButtonSegment(value: ThemeMode.system, label: _SegmentLabel('System')),
+                          ButtonSegment(value: ThemeMode.dark, label: _SegmentLabel('Dark')),
+                        ],
+                        selected: {themeMode},
+                        onSelectionChanged: (Set<ThemeMode> newSelection) {
+                          ref.read(themeModeProvider.notifier).setThemeMode(newSelection.first);
+                        },
+                      ),
                     ),
                   ),
                   ListTile(
@@ -398,4 +398,14 @@ class ProfileScreen extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// Stays on one line, shrinking for large text sizes instead of wrapping.
+class _SegmentLabel extends StatelessWidget {
+  const _SegmentLabel(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => FittedBox(fit: BoxFit.scaleDown, child: Text(text, maxLines: 1));
 }

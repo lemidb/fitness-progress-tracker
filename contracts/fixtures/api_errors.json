@@ -1,0 +1,146 @@
+{
+  "account_deletion_failed": {
+    "detail": "The account could not be deleted.",
+    "status": 502
+  },
+  "account_deletion_incomplete": {
+    "detail": "The account was deleted, but some data still has to be removed.",
+    "status": 503
+  },
+  "analysis_busy": {
+    "detail": "Form analysis is busy. Try again shortly.",
+    "status": 503
+  },
+  "analysis_failed": {
+    "detail": "The video could not be analyzed.",
+    "status": 502
+  },
+  "analysis_timeout": {
+    "detail": "The video took too long to process. Try a shorter clip.",
+    "status": 504
+  },
+  "auth_required": {
+    "detail": "Authentication required.",
+    "status": 401
+  },
+  "auth_unavailable": {
+    "detail": "Sign-in could not be checked. Try again shortly.",
+    "status": 503
+  },
+  "bad_request": {
+    "detail": "The request could not be processed.",
+    "status": 400
+  },
+  "conflict": {
+    "detail": "This conflicts with existing data.",
+    "status": 409
+  },
+  "database_unavailable": {
+    "detail": "Data is temporarily unavailable. Try again shortly.",
+    "status": 503
+  },
+  "event_save_failed": {
+    "detail": "The calendar event could not be saved.",
+    "status": 503
+  },
+  "exercise_exists": {
+    "detail": "You already have an exercise with this name.",
+    "status": 409
+  },
+  "exercise_not_found": {
+    "detail": "Exercise not found.",
+    "status": 404
+  },
+  "feature_unavailable": {
+    "detail": "This feature is not available right now.",
+    "status": 503
+  },
+  "forbidden": {
+    "detail": "You do not have access to this.",
+    "status": 403
+  },
+  "internal_error": {
+    "detail": "Internal server error.",
+    "status": 500
+  },
+  "invalid_date_range": {
+    "detail": "The end must be after the start.",
+    "status": 422
+  },
+  "method_not_allowed": {
+    "detail": "Method not allowed.",
+    "status": 405
+  },
+  "movement_not_visible": {
+    "detail": "The movement was not clearly visible, so no score was given.",
+    "status": 422
+  },
+  "no_exercise_history": {
+    "detail": "No workout history found for this exercise.",
+    "status": 404
+  },
+  "not_found": {
+    "detail": "Not found.",
+    "status": 404
+  },
+  "profile_save_failed": {
+    "detail": "The profile could not be saved.",
+    "status": 503
+  },
+  "rate_limited": {
+    "detail": "Too many requests. Try again shortly.",
+    "status": 429
+  },
+  "service_unavailable": {
+    "detail": "The service is temporarily unavailable. Try again shortly.",
+    "status": 503
+  },
+  "session_expired": {
+    "detail": "The session is invalid or has expired.",
+    "status": 401
+  },
+  "username_rejected": {
+    "detail": "This username could not be used.",
+    "status": 422
+  },
+  "username_save_failed": {
+    "detail": "The profile was saved, but the username was not.",
+    "status": 503
+  },
+  "validation_error": {
+    "detail": "Some values are invalid.",
+    "status": 422
+  },
+  "video_not_accessible": {
+    "detail": "The video could not be opened. It must be public.",
+    "status": 422
+  },
+  "video_required": {
+    "detail": "Provide either a video or a video link.",
+    "status": 422
+  },
+  "video_too_large": {
+    "detail": "The video exceeds the 100 MB limit.",
+    "status": 413
+  },
+  "video_unsupported": {
+    "detail": "Unsupported video format. Use MP4, MOV or WebM.",
+    "status": 415
+  },
+  "video_url_invalid": {
+    "detail": "The link must be a public YouTube video.",
+    "status": 422
+  },
+  "workout_in_future": {
+    "detail": "The workout start time cannot be in the future.",
+    "status": 422
+  },
+  "workout_not_found": {
+    "detail": "Workout not found.",
+    "status": 404
+  },
+  "workout_save_failed": {
+    "detail": "The workout could not be saved.",
+    "status": 503
+  }
+}

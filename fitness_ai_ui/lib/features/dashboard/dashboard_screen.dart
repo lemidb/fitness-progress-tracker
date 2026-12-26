@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../core/errors/error_messages.dart';
 import '../../core/auth/auth_state.dart';
 import '../../core/formatting/icon_utils.dart';
 import '../../core/formatting/units.dart';
@@ -158,7 +159,7 @@ class DashboardScreen extends ConsumerWidget {
                       ),
                     ),
                     error: (e, st) => _SectionError(
-                      message: 'Couldn\'t load your coaching focus. ${_errorText(e)}',
+                      message: userMessage(e, action: 'load your coaching focus'),
                       onRetry: () => ref.invalidate(goalRecommendationsProvider),
                     ),
                     data: (recs) {
@@ -238,7 +239,7 @@ class DashboardScreen extends ConsumerWidget {
                   calendarAsync.when(
                       loading: () => const Center(child: CircularProgressIndicator()),
                       error: (e, st) => _SectionError(
-                        message: 'Couldn\'t load your schedule. ${_errorText(e)}',
+                        message: userMessage(e, action: 'load your schedule'),
                         onRetry: () => ref.invalidate(calendarEventsProvider),
                       ),
                       data: (events) {
@@ -378,7 +379,7 @@ class DashboardScreen extends ConsumerWidget {
                       ),
                     ),
                     error: (e, st) => _SectionError(
-                      message: 'Couldn\'t load your weekly stats. ${_errorText(e)}',
+                      message: userMessage(e, action: 'load your weekly stats'),
                       onRetry: () => ref.invalidate(recentWorkoutsProvider),
                     ),
                     data: (response) {
@@ -427,7 +428,7 @@ class DashboardScreen extends ConsumerWidget {
                   historyAsync.when(
                     loading: () => const Center(child: CircularProgressIndicator()),
                     error: (e, st) => _SectionError(
-                      message: 'Couldn\'t load recent activity. ${_errorText(e)}',
+                      message: userMessage(e, action: 'load recent activity'),
                       onRetry: () => ref.invalidate(recentWorkoutsProvider),
                     ),
                     data: (response) {
@@ -656,8 +657,6 @@ class _StatCard extends StatelessWidget {
   }
 }
 
-
-String _errorText(Object error) => error.toString().replaceAll('Exception: ', '');
 
 /// Inline error for a dashboard section: says the load failed (never shows zeros
 /// or an empty state in its place) and offers a retry.

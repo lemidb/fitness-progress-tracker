@@ -105,7 +105,8 @@ void main() {
     await _pump(tester, _Server((_, _) => _json({'detail': 'Database down'}, 503)), const HistoryScreen());
     await tester.pumpAndSettle();
     expect(find.text('Couldn\'t load your history'), findsOneWidget);
-    expect(find.text('Database down'), findsOneWidget);
+    expect(find.text('Something went wrong. Please try again.'), findsOneWidget);
+    expect(find.text('Database down'), findsNothing);
     expect(find.text('No workouts yet'), findsNothing);
   });
 

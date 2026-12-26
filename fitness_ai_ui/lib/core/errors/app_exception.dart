@@ -1,37 +1,40 @@
+/// A failed request, in developer terms. Never show one to the user: screens get
+/// their text from `userMessage` in `error_messages.dart`.
 class AppException implements Exception {
-  const AppException(this.message, {this.statusCode, this.retryable = false});
+  const AppException({
+    this.code,
+    this.statusCode,
+    this.requestId,
+    this.invalidFields = const [],
+    this.outcomeUnknown = false,
+    this.debugDetail,
+  });
 
-  final String message;
+  /// The API's stable error code (`contracts/fixtures/api_errors.json`), if it sent one.
+  final String? code;
   final int? statusCode;
-  final bool retryable;
+
+  /// Correlation ID of the matching server log lines.
+  final String? requestId;
+
+  /// Fields the API rejected, by their API names.
+  final List<String> invalidFields;
+
+  /// The request may have taken effect even though no answer arrived, so
+  /// repeating a save could duplicate it.
+  final bool outcomeUnknown;
+
+  /// For logs only.
+  final String? debugDetail;
 
   @override
-  String toString() => message;
+  String toString() =>
+      '$runtimeType(status: $statusCode, code: $code, requestId: $requestId, detail: $debugDetail)';
 }
 
-class UnauthorizedException extends AppException {
-  const UnauthorizedException([super.message = 'Session expired. Sign in again.']) : super(statusCode: 401);
-}
-
-class NotFoundException extends AppException {
-  const NotFoundException([super.message = 'Not found.']) : super(statusCode: 404);
-}
-
-class DuplicateException extends AppException {
-  const DuplicateException([super.message = 'That custom exercise already exists.']) : super(statusCode: 409);
-}
-
-class ValidationException extends AppException {
-  const ValidationException([super.message = 'Check the values and try again.']) : super(statusCode: 422);
-}
-
-class ServiceUnavailableException extends AppException {
-  const ServiceUnavailableException([
-    super.message = 'Service temporarily unavailable. Retry in a moment.',
-  ]) : super(statusCode: 503, retryable: true);
-}
-
+/// No answer from the server: offline, unreachable or too slow.
 class NetworkException extends AppException {
-  const NetworkException([super.message = 'Network error. Check your connection.'])
-    : super(retryable: true);
+  const NetworkException({this.timedOut = false, super.outcomeUnknown, super.debugDetail});
+
+  final bool timedOut;
 }

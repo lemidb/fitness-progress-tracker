@@ -8,13 +8,14 @@ from datetime import datetime, timedelta, timezone
 from typing import Annotated, Any, Literal
 
 import numpy as np
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, Query, status
 from fastapi.responses import Response
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from src.api.middleware.auth import get_current_user
+from src.core.errors import ApiError, ErrorCode
 from src.core.models.workout_schemas import (
     ExerciseProgressResponse,
     WorkoutExportResponse,
@@ -34,7 +35,7 @@ def _user_uuid(user_id: str) -> uuid.UUID:
     try:
         return uuid.UUID(user_id)
     except ValueError as exc:
-        raise HTTPException(status_code=401, detail="Invalid Supabase user ID") from exc
+        raise ApiError(ErrorCode.SESSION_EXPIRED) from exc
 
 
 def _session_query():
@@ -117,7 +118,7 @@ async def log_workout(
         )
         found_ids = set(result.scalars().all())
         if found_ids != exercise_ids:
-            raise HTTPException(status_code=404, detail="One or more exercises were not found")
+            raise ApiError(ErrorCode.EXERCISE_NOT_FOUND)
 
     exercise_names = {entry.exercise.lower() for entry in payload.entries}
     previous_result = await db.execute(
@@ -147,7 +148,7 @@ async def log_workout(
         )
         workout = existing.scalar_one_or_none()
         if workout is None:
-            raise HTTPException(status_code=404, detail="Workout session not found")
+            raise ApiError(ErrorCode.WORKOUT_NOT_FOUND)
         workout.completed_at = now
         # Only overwrite check-in fields the client explicitly sent for this save.
         if "session_metadata" in payload.model_fields_set:
@@ -158,7 +159,7 @@ async def log_workout(
         if started_at.tzinfo is None:
             started_at = started_at.replace(tzinfo=timezone.utc)
         if started_at > now + timedelta(minutes=5):
-            raise HTTPException(status_code=422, detail="started_at cannot be in the future")
+            raise ApiError(ErrorCode.WORKOUT_IN_FUTURE)
         workout = WorkoutSession(
             user_id=user_id,
             started_at=started_at,
@@ -240,7 +241,7 @@ async def log_workout(
     except Exception as exc:
         await db.rollback()
         logger.error("Workout save failed for user=%s: %s", current_user, describe_db_error(exc))
-        raise HTTPException(status_code=503, detail="Workout could not be saved") from exc
+        raise ApiError(ErrorCode.WORKOUT_SAVE_FAILED) from exc
 
     return WorkoutLogResponse(
         session_id=str(workout.id),
@@ -302,7 +303,7 @@ async def export_workouts(
     if end_at is not None and end_at.tzinfo is None:
         end_at = end_at.replace(tzinfo=timezone.utc)
     if start_at is not None and end_at is not None and end_at < start_at:
-        raise HTTPException(status_code=422, detail="end_at must be greater than or equal to start_at")
+        raise ApiError(ErrorCode.INVALID_DATE_RANGE)
 
     query = (
         select(WorkoutSession)
@@ -402,7 +403,7 @@ async def delete_session(
     )
     workout = result.scalar_one_or_none()
     if workout is None:
-        raise HTTPException(status_code=404, detail="Workout session not found")
+        raise ApiError(ErrorCode.WORKOUT_NOT_FOUND)
     await db.delete(workout)
     await db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
@@ -423,7 +424,7 @@ async def delete_workout_entry(
     )
     entry = result.scalar_one_or_none()
     if entry is None:
-        raise HTTPException(status_code=404, detail="Workout entry not found")
+        raise ApiError(ErrorCode.WORKOUT_NOT_FOUND)
 
     session = entry.session
     if len(session.entries) == 1:
@@ -457,7 +458,7 @@ async def get_progress(
     )
     entries = result.scalars().unique().all()
     if not entries:
-        raise HTTPException(status_code=404, detail="No workout history found for this exercise")
+        raise ApiError(ErrorCode.NO_EXERCISE_HISTORY)
 
     # One point per session: an exercise can appear in several entries of the same session.
     by_session: dict[uuid.UUID, dict[str, Any]] = {}

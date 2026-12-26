@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../../core/errors/error_messages.dart';
 import '../../../core/formatting/icon_utils.dart';
 import '../application/calendar_provider.dart';
 import 'create_event_sheet.dart';
@@ -60,7 +61,7 @@ class CalendarScreen extends ConsumerWidget {
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        e.toString(),
+                        userMessage(e),
                         textAlign: TextAlign.center,
                         style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                       ),

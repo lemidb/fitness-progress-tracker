@@ -5,8 +5,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
+import '../../../core/errors/error_log.dart';
+import '../../../core/errors/error_messages.dart';
+import '../../../core/errors/inline_error.dart';
 import '../data/history_repository.dart';
-import '../../../theme/app_theme.dart';
 
 /// UTC bounds covering whole local days: [start] from midnight, [end] to its last moment.
 ({String? startAt, String? endAt}) exportRange(DateTime? start, DateTime? end) => (
@@ -39,6 +41,7 @@ class _ExportWorkoutSheetState extends ConsumerState<ExportWorkoutSheet> {
   DateTime? _endAt;
   String _format = 'json';
   bool _isLoading = false;
+  String? _error;
 
   Future<void> _pickDate(bool isStart) async {
     final initialDate = isStart 
@@ -65,13 +68,14 @@ class _ExportWorkoutSheetState extends ConsumerState<ExportWorkoutSheet> {
 
   Future<void> _export() async {
     if (_startAt != null && _endAt != null && _endAt!.isBefore(_startAt!)) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('End date cannot be before start date.'), backgroundColor: AppTheme.errorRose),
-      );
+      setState(() => _error = 'End date cannot be before start date.');
       return;
     }
 
-    setState(() => _isLoading = true);
+    setState(() {
+      _isLoading = true;
+      _error = null;
+    });
 
     try {
       final range = exportRange(_startAt, _endAt);
@@ -83,9 +87,7 @@ class _ExportWorkoutSheetState extends ConsumerState<ExportWorkoutSheet> {
 
       if (isEmptyExport(data, _format)) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('No workout data found for this range.')),
-          );
+          setState(() => _error = 'No workout data found for this range.');
         }
         return;
       }
@@ -105,12 +107,9 @@ class _ExportWorkoutSheetState extends ConsumerState<ExportWorkoutSheet> {
         );
         if (mounted) Navigator.pop(context);
       }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to export: $e'), backgroundColor: AppTheme.errorRose),
-        );
-      }
+    } catch (e, st) {
+      logError(e, st, context: 'Export failed');
+      if (mounted) setState(() => _error = userMessage(e, action: 'export your workouts'));
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -195,6 +194,7 @@ class _ExportWorkoutSheetState extends ConsumerState<ExportWorkoutSheet> {
             ),
             
             const SizedBox(height: 32),
+            if (_error case final message?) InlineError(message),
             FilledButton.icon(
               onPressed: _isLoading ? null : _export,
               icon: _isLoading ? SizedBox(height: 20, width: 20, child: CircularProgressIndicator(color: theme.colorScheme.onPrimary, strokeWidth: 2)) : const Icon(Icons.download),
