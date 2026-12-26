@@ -90,6 +90,9 @@ def test_no_route_accepts_a_client_supplied_user_id_or_mounts_google_calendar():
         ("delete", "/api/v1/exercises/custom-other"),
         ("get", "/api/v1/ai/insights?exercise=custom-other"),
         ("get", "/api/v1/workout/history"),
+        ("get", "/api/v1/workout/export?format=json"),
+        ("get", "/api/v1/workout/progress/Squat"),
+        ("get", "/api/v1/ai/training-analysis"),
         ("get", "/api/v1/calendar/events"),
     ],
 )
@@ -104,7 +107,7 @@ def test_lookups_are_scoped_to_the_authenticated_user(override, method, url):
     assert "user_id" in str(compiled.statement.whereclause)
     assert USER_ID in compiled.params.values()
     # Another user's row looks exactly like a missing one.
-    assert response.status_code in ({200} if url.endswith(("history", "events")) else {404})
+    assert response.status_code in ({200} if url.endswith(("history", "events", "json", "training-analysis")) else {404})
 
 
 # ── Auth provider failures ───────────────────────────────────────────────────
@@ -191,6 +194,15 @@ def test_production_never_uses_wildcard_cors_or_debug():
     assert unset.allowed_cors_origins == []
     assert unset.debug_enabled is False
     assert wildcard.allowed_cors_origins == ["https://app.example.com"]
+
+
+def test_production_cors_ignores_local_and_plain_http_origins():
+    local = "http://localhost:3000,https://localhost,https://127.0.0.1:8443,https://[::1],http://app.example.com,https://*.example.com"
+    production = Settings(_env_file=None, app_env="production", cors_origins=f"{local},https://app.example.com")
+    development = Settings(_env_file=None, app_env="development", cors_origins="http://localhost:3000")
+
+    assert production.allowed_cors_origins == ["https://app.example.com"]
+    assert development.allowed_cors_origins == ["http://localhost:3000"]
 
 
 def test_debug_is_off_unless_requested(monkeypatch):

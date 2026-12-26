@@ -4,8 +4,8 @@ import 'package:dio/dio.dart';
 
 import '../errors/app_exception.dart';
 
-/// Turns a failed request into an [AppException]. Server text goes into
-/// `debugDetail` only.
+/// Turns a failed request into an [AppException]. The server's text is dropped: the
+/// code says what failed, and the request ID finds the rest in the server log.
 AppException mapDioError(DioException error) {
   final response = error.response;
   if (response == null) return _mapNoResponse(error);
@@ -21,7 +21,7 @@ AppException mapDioError(DioException error) {
     invalidFields: _invalidFields(body['detail']),
     // A gateway gave up waiting; the API itself may still have finished.
     outcomeUnknown: code == null && (status == 502 || status == 504),
-    debugDetail: '${_describe(error)} ${body['detail'] ?? ''}'.trim(),
+    debugDetail: _describe(error),
   );
 }
 

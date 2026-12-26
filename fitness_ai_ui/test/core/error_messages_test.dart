@@ -66,7 +66,7 @@ void main() {
   });
 
   group('error responses', () {
-    test('server failures name the action and keep the details for logs', () {
+    test('server failures name the action; logs get the code and request ID, not the text', () {
       final error = _response(503, {
         'detail': 'asyncpg: relation "users" does not exist',
         'code': 'database_unavailable',
@@ -75,7 +75,8 @@ void main() {
       expect(_save(error), _saveFailed);
       expect(userMessage(error), 'Something went wrong. Please try again.');
       expect(error.requestId, 'abc123');
-      expect(error.toString(), allOf(contains('503'), contains('database_unavailable'), contains('asyncpg')));
+      expect(error.toString(), allOf(contains('503'), contains('database_unavailable'), contains('abc123')));
+      expect(error.toString(), isNot(contains('asyncpg')));
     });
 
     test('unparsed bodies and unknown codes never reach the user', () {

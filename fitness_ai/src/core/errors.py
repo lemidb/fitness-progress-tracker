@@ -16,6 +16,8 @@ from enum import Enum
 from fastapi import HTTPException
 from pydantic import BaseModel
 
+from src.core.log_safety import redact_record
+
 
 class ErrorCode(str, Enum):
     # Generic, also used as the default for a bare HTTP status.
@@ -143,7 +145,7 @@ request_id_var: ContextVar[str] = ContextVar("request_id", default="-")
 
 
 def install_request_id_logging() -> None:
-    """Make `%(request_id)s` available on every log record."""
+    """Make `%(request_id)s` available on every log record, and mask secrets in it."""
     previous = logging.getLogRecordFactory()
     if getattr(previous, "adds_request_id", False):
         return
@@ -151,6 +153,7 @@ def install_request_id_logging() -> None:
     def factory(*args, **kwargs):
         record = previous(*args, **kwargs)
         record.request_id = request_id_var.get()
+        redact_record(record)
         return record
 
     factory.adds_request_id = True

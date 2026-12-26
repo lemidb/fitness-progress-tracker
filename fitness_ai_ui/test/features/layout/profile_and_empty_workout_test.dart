@@ -1,4 +1,5 @@
 import 'package:fitness_ai_ui/core/auth/auth_state.dart';
+import 'package:fitness_ai_ui/core/errors/app_exception.dart';
 import 'package:fitness_ai_ui/features/profile/application/profile_provider.dart';
 import 'package:fitness_ai_ui/features/profile/data/profile_dtos.dart';
 import 'package:fitness_ai_ui/features/profile/profile_screen.dart';
@@ -22,7 +23,11 @@ class _SignedIn extends AuthStateController {
       );
 }
 
-Future<void> _pump(WidgetTester tester, Widget screen, {double textScale = 1, ThemeData? theme}) async {
+Future<void> _pump(WidgetTester tester, Widget screen, {
+  double textScale = 1,
+  ThemeData? theme,
+  Future<UserProfile> Function()? loadProfile,
+}) async {
   SharedPreferences.setMockInitialValues({});
   tester.view.physicalSize = const Size(640, 2400); // 320 dp wide, tall enough to build every row
   tester.view.devicePixelRatio = 2;
@@ -31,7 +36,9 @@ Future<void> _pump(WidgetTester tester, Widget screen, {double textScale = 1, Th
     overrides: [
       authStateControllerProvider.overrideWith(_SignedIn.new),
       profileProvider.overrideWith(
-        (ref) async => UserProfile.fromJson({'user_id': 'u1', 'username': 'Sam', 'unit_system': 'metric'}),
+        (ref) => loadProfile != null
+            ? loadProfile()
+            : Future.value(UserProfile.fromJson({'user_id': 'u1', 'username': 'Sam', 'unit_system': 'metric'})),
       ),
     ],
     child: MaterialApp(
@@ -50,6 +57,23 @@ Future<void> _pump(WidgetTester tester, Widget screen, {double textScale = 1, Th
 Finder _watermarks() => find.byWidgetPredicate((widget) => widget is Icon && (widget.size ?? 24) > 48);
 
 void main() {
+  testWidgets('a profile that fails to load says so and can be retried', (tester) async {
+    var fails = true;
+    await _pump(tester, const ProfileScreen(), textScale: 1.6, loadProfile: () async {
+      if (fails) throw const AppException(statusCode: 503, code: 'database_unavailable');
+      return UserProfile.fromJson({'user_id': 'u1', 'username': 'Sam', 'unit_system': 'imperial'});
+    });
+    expect(tester.takeException(), isNull);
+    expect(find.text('Couldn\'t load your profile right now. Please try again.'), findsOneWidget);
+    expect(find.text('Metric (kg, cm)'), findsNothing); // not known, so not claimed
+
+    fails = false;
+    await tester.tap(find.text('Retry'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Couldn\'t load'), findsNothing);
+    expect(find.text('Imperial (lb, ft/in)'), findsOneWidget);
+  });
+
   for (final scale in [1.0, 1.6]) {
     testWidgets('profile header and theme row fit 320dp at text scale $scale', (tester) async {
       await _pump(tester, const ProfileScreen(), textScale: scale);

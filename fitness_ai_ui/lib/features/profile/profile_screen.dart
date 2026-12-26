@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/errors/app_exception.dart';
 import '../../core/errors/error_log.dart';
 import '../../core/errors/error_messages.dart';
+import '../../core/errors/inline_error.dart';
 import '../../core/auth/auth_state.dart';
 import '../../core/providers.dart';
 
@@ -290,6 +291,17 @@ class ProfileScreen extends ConsumerWidget {
                       ),
                     ),
                   ),
+                  if (profileAsync.hasError && !profileAsync.isLoading) ...[
+                    const SizedBox(height: 12),
+                    InlineError(userMessage(profileAsync.error!, action: 'load your profile')),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton(
+                        onPressed: () => ref.invalidate(profileProvider),
+                        child: const Text('Retry'),
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 24),
 
                   // Preferences Section
@@ -306,9 +318,12 @@ class ProfileScreen extends ConsumerWidget {
                     leading: const Icon(Icons.straighten),
                     title: const Text('Units'),
                     subtitle: Text(
-                      profileAsync.valueOrNull?.unitSystem == 'imperial'
-                          ? 'Imperial (lb, ft/in)'
-                          : 'Metric (kg, cm)',
+                      switch (profileAsync.valueOrNull?.unitSystem) {
+                        // Not loaded: don't claim a setting we haven't seen.
+                        null => 'Kilograms or pounds',
+                        'imperial' => 'Imperial (lb, ft/in)',
+                        _ => 'Metric (kg, cm)',
+                      },
                     ),
                     trailing: const Icon(Icons.chevron_right),
                     onTap: () => context.push('/onboarding'),

@@ -56,7 +56,7 @@ The repository includes [`render.yaml`](../render.yaml) at the repository root (
 
 - Required for API startup and authenticated MVP routes: `DATABASE_URL` (Supabase PostgreSQL connection string, pooler URL with SSL as appropriate), `SUPABASE_URL`, and `SUPABASE_ANON_KEY` (Supabase public/anon key used only to verify access tokens). Set `SUPABASE_SERVICE_ROLE_KEY` on the server to enable permanent account deletion; never expose it to the mobile app.
 - Required for AI video analysis: `GEMINI_API_KEY` from Google AI Studio. `GEMINI_MODEL` defaults to `gemini-3.8-flash` and can be changed if another supported model is enabled for the key/project.
-- Optional: `CORS_ORIGINS`, a comma-separated list of browser origins. The mobile app needs none. In production an empty value allows no browser origin and `*` is ignored.
+- Optional: `CORS_ORIGINS`, a comma-separated list of browser origins. The mobile app needs none. In production an empty value allows no browser origin, and only public `https://` origins count (`*` and localhost are ignored).
 - Google Calendar sync is deferred, so no `GOOGLE_*` value is needed.
 - Runtime values already set by the Blueprint: `APP_ENV=production`, `APP_DEBUG=false`, `PYTHON_VERSION=3.12.10`. Render supplies `PORT`; do not set it manually.
 

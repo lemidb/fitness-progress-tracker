@@ -214,6 +214,11 @@ void main() {
     expect(event.startAt.isUtc, isFalse);
     expect(event.startAt.isAtSameMomentAs(DateTime.utc(2026, 12, 1, 18)), isTrue);
     expect(event.aiInsights, isNull);
+    final withWarmUp = CalendarEvent.fromJson(const {
+      'start': '2026-12-01T18:00:00Z',
+      'ai_insights': {'focus_muscles': ['glutes'], 'suggested_warmup': ['Hip circles x 10', 'Leg swings x 10']},
+    });
+    expect(withWarmUp.aiInsights, 'Hip circles x 10\nLeg swings x 10');
     expect(() => CalendarEvent.fromJson(const {'id': '1', 'title': 'Legs'}), throwsFormatException);
   });
 

@@ -9,7 +9,9 @@ class CalendarEvent {
   final String? location;
   final String type;
   final int? estimatedDurationMin;
-  final dynamic aiInsights;
+
+  /// Warm-up suggestions, one per line.
+  final String? aiInsights;
 
   CalendarEvent({
     required this.id,
@@ -34,6 +36,7 @@ class CalendarEvent {
     final startAt = DateTime.parse(startRaw.toString()).toLocal();
     final endAt = DateTime.tryParse(endRaw.toString())?.toLocal() ?? startAt.add(const Duration(hours: 1));
     final insights = json['ai_insights'];
+    final warmUp = insights is Map ? insights['suggested_warmup'] : null;
 
     return CalendarEvent(
       id: json['id']?.toString() ?? '',
@@ -44,7 +47,7 @@ class CalendarEvent {
       type: typeRaw.toString(),
       estimatedDurationMin: durationRaw is num ? durationRaw.toInt() : int.tryParse(durationRaw?.toString() ?? ''),
       // The API sends {} when there are none.
-      aiInsights: insights is Map && insights.isEmpty ? null : insights,
+      aiInsights: warmUp is List && warmUp.isNotEmpty ? warmUp.join('\n') : null,
     );
   }
 }

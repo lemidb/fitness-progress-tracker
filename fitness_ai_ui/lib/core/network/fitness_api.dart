@@ -16,7 +16,15 @@ class FitnessApi {
     void Function()? onSessionExpired,
   }) : _auth = auth,
        _onSessionExpired = onSessionExpired,
-       _dio = dio ?? Dio(BaseOptions(baseUrl: config.apiBaseUrl, connectTimeout: const Duration(seconds: 60), receiveTimeout: const Duration(seconds: 60))) {
+       _dio = dio ??
+           Dio(BaseOptions(
+             baseUrl: config.apiBaseUrl,
+             connectTimeout: const Duration(seconds: 60),
+             receiveTimeout: const Duration(seconds: 60),
+             // None of these routes redirects, and following one could carry the
+             // token to another host or over plain HTTP.
+             followRedirects: false,
+           )) {
     _dio.interceptors.add(
       InterceptorsWrapper(
         onRequest: (options, handler) {
