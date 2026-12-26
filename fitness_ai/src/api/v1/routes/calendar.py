@@ -14,7 +14,7 @@ from src.core.models.phase2_schemas import (
     CalendarEventCreate,
     CalendarEventResponse,
 )
-from src.data.database import get_db
+from src.data.database import describe_db_error, get_db
 from src.data.models.fitness import CalendarEvent
 
 router = APIRouter(prefix="/calendar", tags=["calendar"])
@@ -85,7 +85,7 @@ async def create_event(
     """Create a manually scheduled event owned by the authenticated user."""
     event = CalendarEvent(
         user_id=_user_uuid(current_user),
-        title=payload.title.strip(),
+        title=payload.title,
         start_time=payload.start,
         end_time=payload.end,
         description=payload.description,
@@ -102,10 +102,10 @@ async def create_event(
         await db.refresh(event)
     except Exception as exc:
         await db.rollback()
-        logger.exception("Calendar event insert failed for user=%s", current_user)
+        logger.error("Calendar event insert failed for user=%s: %s", current_user, describe_db_error(exc))
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Calendar event could not be saved to Supabase",
+            detail="Calendar event could not be saved",
         ) from exc
     return _response(event)
 

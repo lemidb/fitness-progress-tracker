@@ -15,12 +15,16 @@ class WorkoutBuilderState {
   /// Exercises already saved into [openSessionId].
   final int savedEntryCount;
 
+  /// A save is in flight; entries must not change until it finishes.
+  final bool isSaving;
+
   const WorkoutBuilderState({
     required this.entries,
     required this.metadata,
     this.startedAt,
     this.openSessionId,
     this.savedEntryCount = 0,
+    this.isSaving = false,
   });
 
   bool get hasOpenSession => openSessionId != null;
@@ -31,6 +35,7 @@ class WorkoutBuilderState {
     DateTime? startedAt,
     String? openSessionId,
     int? savedEntryCount,
+    bool? isSaving,
   }) {
     return WorkoutBuilderState(
       entries: entries ?? this.entries,
@@ -38,6 +43,7 @@ class WorkoutBuilderState {
       startedAt: startedAt ?? this.startedAt,
       openSessionId: openSessionId ?? this.openSessionId,
       savedEntryCount: savedEntryCount ?? this.savedEntryCount,
+      isSaving: isSaving ?? this.isSaving,
     );
   }
 }
@@ -79,8 +85,17 @@ class WorkoutBuilderNotifier extends Notifier<WorkoutBuilderState> {
     );
   }
 
-  /// Records that [entry] was saved into [sessionId] (removed by identity, so
-  /// edits made while the request was in flight cannot remove the wrong entry).
+  /// Claims the save slot. Returns false while another save is running, so a
+  /// double tap cannot log the same sets twice.
+  bool beginSave() {
+    if (state.isSaving) return false;
+    state = state.copyWith(isSaving: true);
+    return true;
+  }
+
+  void endSave() => state = state.copyWith(isSaving: false);
+
+  /// Records that [entry] was saved into [sessionId].
   void markEntrySaved(WorkoutEntry entry, String sessionId) {
     final newEntries = state.entries.where((item) => !identical(item, entry)).toList();
     state = state.copyWith(
@@ -92,6 +107,11 @@ class WorkoutBuilderNotifier extends Notifier<WorkoutBuilderState> {
 
   void removeEntry(int entryIndex) {
     final newEntries = [...state.entries]..removeAt(entryIndex);
+    if (newEntries.isEmpty && !state.hasOpenSession) {
+      // Nothing left to log: a later workout must not inherit this start time.
+      clearSession();
+      return;
+    }
     state = state.copyWith(entries: newEntries);
   }
 

@@ -1,15 +1,23 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
-from pydantic import AliasChoices, BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import (
+    AliasChoices,
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    field_validator,
+    model_validator,
+)
 
 
 class CalendarEventCreate(BaseModel):
     model_config = ConfigDict(extra="ignore", populate_by_name=True)
 
-    title: str = Field(min_length=1, max_length=200)
+    title: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
     start: datetime
     end: datetime
     description: str = Field(default="", max_length=5000)
@@ -235,6 +243,8 @@ class FormAnalysisResponse(BaseModel):
 class FormAnalysisModelOutput(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
+    # False when the clip does not show the exercise; the scores are then discarded.
+    movement_visible: bool
     form_score: float = Field(ge=0, le=10)
     range_of_motion: float = Field(ge=0, le=100)
     feedback: list[str] = Field(max_length=10)

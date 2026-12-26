@@ -113,7 +113,7 @@ class GoogleCalendarService:
                 response = request.execute()
                 return response.get("items", [])
             except HttpError as exc:
-                logger.error("Calendar API HTTP error: %s", exc)
+                logger.error("Calendar API HTTP error: status=%s", exc.resp.status)
                 raise
 
         return await loop.run_in_executor(self._executor, _call)

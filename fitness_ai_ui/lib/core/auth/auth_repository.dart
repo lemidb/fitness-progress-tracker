@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/config/app_config.dart';
 import '../../core/errors/app_exception.dart';
 import 'auth_session.dart';
+import 'auth_state.dart';
 
 abstract class AuthRepository {
   AuthSession? get currentSession;
@@ -65,13 +66,11 @@ class SupabaseAuthRepository implements AuthRepository {
   static AuthSession? fromSupabase(Session? session) {
     if (session == null) return null;
     final user = session.user;
-    final metadata = user.userMetadata ?? {};
-    final username = (metadata['username'] ?? metadata['name']) as String?;
     return AuthSession(
       userId: user.id,
       email: user.email ?? '',
       accessToken: session.accessToken,
-      username: username,
+      username: metadataUsername(user),
     );
   }
 
@@ -142,7 +141,9 @@ class SupabaseAuthRepository implements AuthRepository {
     try {
       final response = await _client.auth.refreshSession();
       return response.session != null;
-    } on AuthException {
+    } catch (_) {
+      // Anything thrown here would leave the API request that asked for the
+      // refresh hanging, so report every failure the same way.
       return false;
     }
   }

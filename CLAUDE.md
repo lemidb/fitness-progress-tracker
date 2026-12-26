@@ -15,7 +15,7 @@ Backend (run from `fitness_ai/`):
 - venv: `myenv312\Scripts\Activate.ps1` · deps: `pip install -r requirements.txt`
 - run: `myenv312\Scripts\python.exe -m uvicorn src.main:app --reload --host 0.0.0.0 --port 8000` (docs `/docs`, health `/health`)
 - test: `myenv312\Scripts\python.exe -m pytest`
-- deploy: Render via `render.yaml` (uses `requirements-render.txt`); `Dockerfile` / `docker-compose.yml` for containers
+- deploy: Render via the root `render.yaml` (`rootDir: fitness_ai`, uses `requirements-render.txt`, as does the `Dockerfile`; keep shared pins equal in both requirements files); `Dockerfile` / `docker-compose.yml` for containers
 
 Mobile (run from `fitness_ai_ui/`):
 - `flutter pub get` · `flutter analyze` · `flutter test` · `flutter run`
@@ -29,26 +29,30 @@ Contract lock (`contracts/`): `fitness_ai/tests/test_contracts.py` snapshots `co
 - `api/v1/routes/`
   - `auth.py`: `GET /auth/me`, `GET|PATCH /auth/profile` (training profile + username → Supabase metadata), `DELETE /auth/account` (service-role delete + legacy table cleanup)
   - `workout.py`: `POST /workout/log` (optional `session_id` appends to an open session), `GET /workout/history`, `GET /workout/export?format=json|csv`, `DELETE /workout/sessions/{id}`, `DELETE /workout/entries/{id}`, `GET /workout/progress/{exercise}`
-  - `exercises.py`: `GET|POST /exercises`, `GET|DELETE /exercises/{id}`
+  - `exercises.py`: `GET|POST /exercises`, `GET|DELETE /exercises/{id}` (custom exercise create/delete is API-only; the app has no UI for it)
   - `calendar.py`: `GET|POST /calendar/events` (Supabase table, no Google sync)
   - `ai.py`: `GET /ai/training-analysis`, `GET /ai/goal-recommendations`, `GET /ai/insights`, `POST /ai/analyze-form` (Gemini; upload or YouTube URL; `GEMINI_MOCK_MODE` for non-prod)
   - `google_oauth.py`: NOT mounted (deferred)
-- `core/config.py`: env settings · `core/models/*_schemas.py`: Pydantic contracts · `core/services/goal_recommendations.py`: rule-based recommendations
+- `core/config.py`: env settings (debug and wildcard CORS are always off when `APP_ENV=production`; browser origins come from `CORS_ORIGINS`) · `core/services/strength.py`: the only 1RM formula · `core/models/*_schemas.py`: Pydantic contracts · `core/services/goal_recommendations.py`: rule-based recommendations
+- Logging: never log exception text, request bodies, emails or tokens; use `describe_db_error(exc)` from `data/database.py`. Database failures become `503` in `main.py`
 - `data/database.py`: engine/session (Supabase pooler-safe) · `data/models/`: `exercises`, `workout_sessions`, `workout_logs`, `workout_sets`, `calendar_events`, `user_training_profiles`, …
 - SQL: migrations are applied manually in the Supabase SQL editor: `scripts/migrate_*.sql`. `supabase-schema.sql` and `scripts/init.sql` are older/legacy schemas.
-- tests: `tests/test_auth.py`, `test_workout_contract.py`, `test_phase2_contracts.py`, `test_goal_recommendations.py`, `test_database_config.py`
+- tests: `tests/test_auth.py`, `test_workout_contract.py`, `test_phase2_contracts.py`, `test_goal_recommendations.py`, `test_database_config.py`, `test_release_hardening.py` (401/IDOR on every route, log hygiene, production config)
 
 ## Mobile map (`fitness_ai_ui/lib/`)
-- `main.dart` (dotenv + Supabase init) → `app/app.dart` (MaterialApp.router, light/dark/system via `themeModeProvider`)
-- `app/router.dart`: auth redirect; 5 shell tabs (`app/shell_screen.dart`, rail at ≥800dp) `/` dashboard, `/workout`, `/history`, `/progress` (ProgressScreen), `/profile`; pushed routes `/ai-labs` (from Dashboard + Progress app bar), `/calendar`, `/onboarding`, `/recommendations`, `/signin`, `/signup`. The router watches `authStateControllerProvider`, so replacing that user rebuilds the router (resets navigation)
+- `main.dart` (dotenv + Supabase init) → `app/account_scope.dart` (root ProviderScope, replaced on sign-out and account change so no cached data crosses accounts; an expired session keeps it for the same user) → `app/app.dart` (MaterialApp.router, light/dark/system via `themeModeProvider`)
+- `app/router.dart`: auth redirect; 5 shell tabs (`app/shell_screen.dart`, rail at ≥800dp) `/` dashboard, `/workout`, `/history`, `/progress` (ProgressScreen), `/profile`; pushed routes `/ai-labs` (from Dashboard + Progress app bar), `/calendar`, `/onboarding`, `/recommendations`, `/signin`, `/signup`. The router is built once and re-runs redirects only when the signed-in user ID changes; an expired session returns to its location via `/signin?from=`
 - `core/providers.dart`: config, auth repo/session, `fitnessApiProvider`, theme mode (SharedPreferences)
+- Auth: `core/auth/auth_state.dart` (`authStateControllerProvider` follows Supabase auth events; never set the user by hand, call `signOut()` on it). Google OAuth: `core/auth/google_sign_in.dart`; its callback `com.example.fitnessaiui://login-callback` must match `AndroidManifest.xml`, `Info.plist` and Supabase Redirect URLs
 - Units: profile `unit_system` is the only source. `core/formatting/units.dart` (`Units`: kg/lb, cm/ft-in, `formatWeight`/`formatVolume`, `tabular()` for numbers); `unitsProvider` in `features/profile/application/profile_provider.dart`. API values stay kg/cm; convert only at display/input
 - Insights: `features/ai_labs/{data/exercise_insights_dtos,application/exercise_insights_provider,presentation/exercise_insights_card}.dart`, shown on Progress and per entry in Log Workout; renders only what `history_status` allows
+- Workout data: call `refreshWorkoutData(ref)` (`features/workout/application/workout_refresh.dart`) after any save or delete. Dashboard uses `recentWorkoutsProvider`; `workoutHistoryProvider` carries the History filters
+- Android release: signing from git-ignored `android/key.properties` (debug key if absent); cleartext HTTP only in debug/profile, so release needs an https `API_BASE_URL`
 - Theme quirk: filled/outlined buttons default to `Size.fromHeight(54)` (infinite width); give them an explicit `minimumSize` inside a `Row`
 - `core/network/fitness_api.dart`: the only HTTP client (token refresh, `mapDioError` → `AppException` with `statusCode`); repositories use its typed methods or `getJson`/`postJson` · `core/network/api_error_parser.dart`: FastAPI error-body parsing
 - `theme/app_theme.dart`: color tokens + `lightTheme`/`darkTheme` (already wired)
 - `features/<name>/{application,data,presentation}`: auth, onboarding, dashboard, workout, history (+ export sheet), progress, ai_labs, recommendations, calendar, exercises, profile (settings, theme toggle, delete account)
-- tests: `test/contracts/` (fixtures), `test/core/` (errors, payload, units), `test/features/{ai_labs,profile,onboarding,layout}/`; layout tests pump screens at 320dp and fail on any overflow
+- tests: `test/contracts/` (fixtures), `test/core/` (errors, payload, units), `test/features/{auth,ai_labs,profile,onboarding,workout,layout}/`; layout tests pump screens at 320dp and fail on any overflow
 
 ## Rules
 - Leave Sign In / Sign Up screens (`features/auth/`) alone unless asked.

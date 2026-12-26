@@ -210,4 +210,4 @@ async def save_user_google_credentials(
     )
     await session.execute(stmt)
     await session.commit()
-    logger.info("Google auth: token saved for user=%s email=%s", uid, google_email)
+    logger.info("Google auth: token saved for user=%s", uid)

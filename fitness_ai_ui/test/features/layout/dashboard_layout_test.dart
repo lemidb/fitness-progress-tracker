@@ -42,7 +42,7 @@ void main() {
         overrides: [
           authStateControllerProvider.overrideWith(_SignedOut.new),
           profileProvider.overrideWith((ref) async => _profile(unitSystem)),
-          workoutHistoryProvider.overrideWith((ref) async => HistoryPage.fromJson(_fixture('workout_history'))),
+          recentWorkoutsProvider.overrideWith((ref) async => HistoryPage.fromJson(_fixture('workout_history'))),
           calendarEventsProvider.overrideWith((ref) async => []),
           goalRecommendationsProvider
               .overrideWith((ref) async => GoalRecommendationsResponse.fromJson(_fixture('goal_recommendations'))),

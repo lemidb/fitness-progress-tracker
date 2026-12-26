@@ -375,7 +375,7 @@ class _TrendChip extends StatelessWidget {
       'improving' => ('Improving', Icons.trending_up, scheme.primary),
       'declining' => ('Declining', Icons.trending_down, scheme.error),
       'maintaining' => ('Holding steady', Icons.trending_flat, scheme.onSurfaceVariant),
-      _ => ('Needs 2+ sessions', Icons.hourglass_empty, scheme.onSurfaceVariant),
+      _ => ('Needs 3+ sessions', Icons.hourglass_empty, scheme.onSurfaceVariant),
     };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),

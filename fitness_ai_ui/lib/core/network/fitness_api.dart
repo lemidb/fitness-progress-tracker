@@ -1,13 +1,11 @@
 import 'package:dio/dio.dart';
 
-import '../../features/auth/data/auth_me.dart';
 import '../../features/history/data/history_dtos.dart';
 import '../../features/ai_labs/data/training_analysis_dtos.dart';
 import '../../features/profile/data/profile_dtos.dart';
 import '../../features/recommendations/data/recommendation_dtos.dart';
 import '../auth/auth_repository.dart';
 import '../config/app_config.dart';
-import '../errors/app_exception.dart';
 import 'api_error_mapper.dart';
 
 class FitnessApi {
@@ -35,6 +33,9 @@ class FitnessApi {
             if (refreshed) {
               final retry = error.requestOptions;
               retry.extra['retried'] = true;
+              // A sent form can't be sent again; its files are re-read from disk.
+              final body = retry.data;
+              if (body is FormData) retry.data = body.clone();
               final token = _auth.accessToken;
               if (token != null) {
                 retry.headers['Authorization'] = 'Bearer $token';
@@ -57,11 +58,6 @@ class FitnessApi {
   final Dio _dio;
   final AuthRepository _auth;
   final void Function()? _onSessionExpired;
-
-  Future<AuthMe> me() async {
-    final data = await _get('/api/v1/auth/me');
-    return AuthMe.fromJson(data as Map<String, dynamic>);
-  }
 
   Future<UserProfile> getProfile() async {
     final data = await _get('/api/v1/auth/profile');
@@ -222,9 +218,4 @@ class FitnessApi {
       throw mapDioError(error);
     }
   }
-}
-
-Never rethrowAsApp(Object error) {
-  if (error is AppException) throw error;
-  throw AppException(error.toString());
 }

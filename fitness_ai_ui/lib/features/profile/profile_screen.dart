@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/auth/auth_state.dart';
 import '../../core/providers.dart';
@@ -141,20 +140,24 @@ class ProfileScreen extends ConsumerWidget {
                               Navigator.pop(ctx);
                             }
 
-                            // Success notification
                             final msg = res['message'] as String? ?? 'Your account and associated data have been permanently deleted.';
                             if (context.mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
+                              // Confirmed before signing out, which rebuilds the whole app.
+                              await showDialog<void>(
+                                context: context,
+                                barrierDismissible: false,
+                                builder: (done) => AlertDialog(
+                                  title: const Text('Account deleted'),
                                   content: Text(msg),
-                                  backgroundColor: AppTheme.successEmerald,
+                                  actions: [
+                                    TextButton(onPressed: () => Navigator.pop(done), child: const Text('OK')),
+                                  ],
                                 ),
                               );
                             }
 
                             // Sign out & clear cached user state
-                            await Supabase.instance.client.auth.signOut();
-                            ref.read(authStateControllerProvider.notifier).setUser(null);
+                            await ref.read(authStateControllerProvider.notifier).signOut();
                           } catch (e) {
                             setDialogState(() {
                               isDeleting = false;
@@ -196,7 +199,7 @@ class ProfileScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(authStateControllerProvider);
-    final userMetaName = user?.userMetadata?['username'] as String?;
+    final userMetaName = metadataUsername(user);
     final email = user?.email;
     final themeMode = ref.watch(themeModeProvider);
     final profileAsync = ref.watch(profileProvider);
@@ -361,8 +364,7 @@ class ProfileScreen extends ConsumerWidget {
                     width: double.infinity,
                     child: OutlinedButton.icon(
                       onPressed: () async {
-                        await Supabase.instance.client.auth.signOut();
-                        ref.read(authStateControllerProvider.notifier).setUser(null);
+                        await ref.read(authStateControllerProvider.notifier).signOut();
                       },
                       icon: const Icon(Icons.logout),
                       label: const Text('Sign out'),

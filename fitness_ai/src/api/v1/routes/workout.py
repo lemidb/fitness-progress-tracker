@@ -22,7 +22,8 @@ from src.core.models.workout_schemas import (
     WorkoutLogRequest,
     WorkoutLogResponse,
 )
-from src.data.database import get_db
+from src.core.services.strength import estimate_one_rm
+from src.data.database import describe_db_error, get_db
 from src.data.models.fitness import Exercise, WorkoutLog, WorkoutSession, WorkoutSet
 
 logger = logging.getLogger(__name__)
@@ -44,12 +45,7 @@ def _entry_stats(entry: WorkoutLog) -> dict[str, float]:
     volume = sum(float(item.weight_kg) * item.reps for item in entry.sets)
     max_weight = max((float(item.weight_kg) for item in entry.sets), default=0.0)
     max_one_rm = max(
-        (
-            float(item.weight_kg) * (1 + item.reps / 30)
-            if item.reps > 0
-            else float(item.weight_kg)
-            for item in entry.sets
-        ),
+        (estimate_one_rm(float(item.weight_kg), item.reps) for item in entry.sets),
         default=0.0,
     )
     return {"volume": volume, "max_weight": max_weight, "one_rm": max_one_rm}
@@ -123,7 +119,7 @@ async def log_workout(
         if found_ids != exercise_ids:
             raise HTTPException(status_code=404, detail="One or more exercises were not found")
 
-    exercise_names = {entry.exercise.casefold() for entry in payload.entries}
+    exercise_names = {entry.exercise.lower() for entry in payload.entries}
     previous_result = await db.execute(
         select(WorkoutLog)
         .join(WorkoutSession, WorkoutSession.id == WorkoutLog.session_id)
@@ -135,7 +131,7 @@ async def log_workout(
     )
     previous_max: dict[str, float] = {}
     for previous_entry in previous_result.scalars().unique():
-        key = previous_entry.exercise.casefold()
+        key = previous_entry.exercise.lower()
         previous_max[key] = max(
             previous_max.get(key, 0.0),
             max((float(item.weight_kg) for item in previous_entry.sets), default=0.0),
@@ -206,7 +202,7 @@ async def log_workout(
         )
         workout.entries.append(entry)
         new_entries.append(entry)
-        key = entry_input.exercise.casefold()
+        key = entry_input.exercise.lower()
         current_max = max((item.weight_kg for item in entry_input.sets), default=0.0)
         # A first-ever entry has no baseline, so it is never reported as a personal record.
         has_history = key in previous_max
@@ -241,10 +237,10 @@ async def log_workout(
         db.add(workout)
     try:
         await db.commit()
-    except Exception:
+    except Exception as exc:
         await db.rollback()
-        logger.exception("Workout transaction failed for user=%s", current_user)
-        raise HTTPException(status_code=503, detail="Workout could not be saved")
+        logger.error("Workout save failed for user=%s: %s", current_user, describe_db_error(exc))
+        raise HTTPException(status_code=503, detail="Workout could not be saved") from exc
 
     return WorkoutLogResponse(
         session_id=str(workout.id),
@@ -274,7 +270,7 @@ async def get_history(
     )
     if exercise:
         query = query.where(
-            WorkoutSession.entries.any(WorkoutLog.exercise.ilike(f"%{exercise.strip()}%"))
+            WorkoutSession.entries.any(WorkoutLog.exercise.icontains(exercise.strip(), autoescape=True))
         )
     if muscle_group:
         query = query.where(
@@ -463,17 +459,23 @@ async def get_progress(
     if not entries:
         raise HTTPException(status_code=404, detail="No workout history found for this exercise")
 
-    points = []
+    # One point per session: an exercise can appear in several entries of the same session.
+    by_session: dict[uuid.UUID, dict[str, Any]] = {}
     for entry in entries:
         stats = _entry_stats(entry)
-        points.append(
+        point = by_session.setdefault(
+            entry.session_id,
             {
                 "date": entry.session.started_at.isoformat(),
-                "max_weight": stats["max_weight"],
-                "volume": stats["volume"],
-                "one_rm": stats["one_rm"],
-            }
+                "max_weight": 0.0,
+                "volume": 0.0,
+                "one_rm": 0.0,
+            },
         )
+        point["max_weight"] = max(point["max_weight"], stats["max_weight"])
+        point["volume"] += stats["volume"]
+        point["one_rm"] = max(point["one_rm"], stats["one_rm"])
+    points = list(by_session.values())
     weights = [point["max_weight"] for point in points]
     volumes = [point["volume"] for point in points]
     one_rms = [point["one_rm"] for point in points]
@@ -482,21 +484,25 @@ async def get_progress(
     else:
         slope, intercept = np.polyfit(np.arange(len(weights)), np.asarray(weights), 1)
         direction = "improving" if slope > 0.05 else "declining" if slope < -0.05 else "maintaining"
+        # Six sessions after the latest one, whose index is len(weights) - 1.
+        projected = float(intercept + slope * (len(weights) + 5))
         trend = {
             "direction": direction,
             "slope": round(float(slope), 3),
-            "projected_weight": round(float(intercept + slope * (len(weights) + 6)), 2),
+            # A falling or unloaded trend can reach zero, which is not a usable projection.
+            "projected_weight": round(projected, 2) if projected > 0 else None,
         }
 
+    # Unloaded exercises have no weight-based records.
     prs = [
-        {"type": "weight_pr", "value": max(weights), "date": points[weights.index(max(weights))]["date"]},
-        {"type": "volume_pr", "value": max(volumes), "date": points[volumes.index(max(volumes))]["date"]},
-        {"type": "1rm_pr", "value": max(one_rms), "date": points[one_rms.index(max(one_rms))]["date"]},
+        {"type": record_type, "value": max(values), "date": points[values.index(max(values))]["date"]}
+        for record_type, values in (("weight_pr", weights), ("volume_pr", volumes), ("1rm_pr", one_rms))
+        if max(values) > 0
     ]
     return {
         "exercise": entries[0].exercise,
         "date_range": {"start": points[0]["date"], "end": points[-1]["date"]},
-        "total_workouts": len(entries),
+        "total_workouts": len(points),
         "max_weight": max(weights),
         "avg_weight": sum(weights) / len(weights),
         "max_volume": max(volumes),

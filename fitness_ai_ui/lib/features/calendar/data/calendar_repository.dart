@@ -30,10 +30,10 @@ class CalendarEvent {
     final durationRaw = json['estimated_duration_min'] ?? json['duration'] ?? json['mins'];
     final locationRaw = json['location'] ?? json['location_name'] ?? json['locationName'];
 
-    final startAt = startRaw != null ? (DateTime.tryParse(startRaw.toString()) ?? DateTime.now()) : DateTime.now();
-    final endAt = endRaw != null
-        ? (DateTime.tryParse(endRaw.toString()) ?? startAt.add(const Duration(hours: 1)))
-        : startAt.add(const Duration(hours: 1));
+    // The API sends UTC. A missing or bad start is an error, never "now".
+    final startAt = DateTime.parse(startRaw.toString()).toLocal();
+    final endAt = DateTime.tryParse(endRaw.toString())?.toLocal() ?? startAt.add(const Duration(hours: 1));
+    final insights = json['ai_insights'];
 
     return CalendarEvent(
       id: json['id']?.toString() ?? '',
@@ -43,7 +43,8 @@ class CalendarEvent {
       location: locationRaw?.toString(),
       type: typeRaw.toString(),
       estimatedDurationMin: durationRaw is num ? durationRaw.toInt() : int.tryParse(durationRaw?.toString() ?? ''),
-      aiInsights: json['ai_insights'],
+      // The API sends {} when there are none.
+      aiInsights: insights is Map && insights.isEmpty ? null : insights,
     );
   }
 }

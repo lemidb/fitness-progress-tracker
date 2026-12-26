@@ -84,7 +84,16 @@ class _CreateEventSheetState extends ConsumerState<CreateEventSheet> {
       return;
     }
 
-    final durationMins = (int.tryParse(_durationController.text.trim()) ?? 60).clamp(1, 600);
+    final durationMins = int.tryParse(_durationController.text.trim());
+    if (durationMins == null || durationMins < 1 || durationMins > 600) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Enter a duration from 1 to 600 minutes.'),
+          backgroundColor: AppTheme.warningAmber,
+        ),
+      );
+      return;
+    }
 
     setState(() => _isLoading = true);
 
@@ -105,20 +114,12 @@ class _CreateEventSheetState extends ConsumerState<CreateEventSheet> {
 
       final canonicalEvent = <String, dynamic>{
         'title': title,
-        'workout_title': title,
         'start': startIso,
-        'start_at': startIso,
-        'start_time': startIso,
         'end': endIso,
-        'end_at': endIso,
         'description': _descriptionController.text.trim(),
         'location': _locationController.text.trim(),
         'type': _selectedType, // 'strength', 'cardio', 'flexibility', 'mixed'
-        'exercise_type': _selectedType,
-        'workout_type': _selectedType,
         'estimated_duration_min': durationMins,
-        'duration': durationMins,
-        'estimated_volume': 0,
       };
 
       await ref.read(calendarRepositoryProvider).createEvent(canonicalEvent);

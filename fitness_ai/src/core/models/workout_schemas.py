@@ -2,11 +2,15 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
 from src.core.models.domain import ExerciseType, MuscleGroup
+
+
+# Trimmed before the length check, so blank names are rejected.
+ExerciseName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=100)]
 
 
 class WorkoutSetInput(BaseModel):
@@ -14,11 +18,17 @@ class WorkoutSetInput(BaseModel):
     weight_kg: float = Field(ge=0, le=1000)
     rpe: float | None = Field(None, ge=1, le=10)
 
+    @field_validator("weight_kg")
+    @classmethod
+    def match_stored_precision(cls, value: float) -> float:
+        """Match NUMERIC(8, 2), so repeating a converted lb weight is not a false record."""
+        return round(value, 2)
+
 
 class WorkoutEntryInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    exercise: str = Field(min_length=2, max_length=100)
+    exercise: ExerciseName
     exercise_id: str | None = Field(None, max_length=100)
     sets: list[WorkoutSetInput] = Field(min_length=1, max_length=100)
     rpe: float | None = Field(None, ge=1, le=10)
@@ -28,11 +38,6 @@ class WorkoutEntryInput(BaseModel):
     form_score: float | None = Field(None, ge=0, le=10)
     range_of_motion: float | None = Field(None, ge=0, le=100)
     device_data: dict[str, Any] = Field(default_factory=dict)
-
-    @field_validator("exercise")
-    @classmethod
-    def normalize_exercise(cls, value: str) -> str:
-        return value.strip()
 
 
 class SessionMetadataInput(BaseModel):
@@ -83,17 +88,12 @@ class ExerciseResponse(BaseModel):
 
 
 class ExerciseCreateRequest(BaseModel):
-    name: str = Field(min_length=2, max_length=100)
+    name: ExerciseName
     muscle_group: MuscleGroup
     exercise_type: ExerciseType = ExerciseType.STRENGTH
     default_weight_kg: float = Field(default=50, ge=0, le=1000)
     default_sets: int = Field(default=3, ge=1, le=100)
     default_reps: int = Field(default=10, ge=1, le=1000)
-
-    @field_validator("name")
-    @classmethod
-    def normalize_name(cls, value: str) -> str:
-        return value.strip()
 
 
 # ── Read models (history / export / progress) ────────────────────────────────

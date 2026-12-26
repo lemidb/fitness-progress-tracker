@@ -1,11 +1,15 @@
 from __future__ import annotations
 
+import logging
+import socket
 from collections.abc import AsyncGenerator
 from uuid import uuid4
 
+import asyncpg
 from fastapi import HTTPException, status
 from sqlalchemy import text
 from sqlalchemy.engine import URL, make_url
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,
@@ -15,6 +19,26 @@ from sqlalchemy.ext.asyncio import (
 from sqlalchemy.orm import DeclarativeBase
 
 from src.core.config import get_settings
+
+logger = logging.getLogger(__name__)
+
+# Everything a request can raise when the database is down or rejects a statement.
+# Failures while connecting are not wrapped by SQLAlchemy.
+DATABASE_ERRORS: tuple[type[Exception], ...] = (
+    SQLAlchemyError,
+    asyncpg.PostgresError,
+    ConnectionError,
+    TimeoutError,
+    socket.gaierror,
+)
+
+
+def describe_db_error(exc: BaseException) -> str:
+    """Error type and SQLSTATE only: PostgreSQL messages can quote the user's row values."""
+    original = getattr(exc, "orig", None) or exc
+    sqlstate = getattr(original, "sqlstate", None)
+    return f"{type(exc).__name__} (sqlstate={sqlstate or 'unknown'})"
+
 
 class Base(DeclarativeBase):
     pass
@@ -62,6 +86,7 @@ def get_engine() -> AsyncEngine:
             async_url,
             echo=False,
             pool_pre_ping=True,
+            hide_parameters=True,
             connect_args=connect_args,
         )
         session_factory = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
@@ -72,7 +97,11 @@ async def get_db() -> AsyncGenerator[AsyncSession, None]:
     try:
         get_engine()
     except RuntimeError as exc:
-        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)) from exc
+        logger.error("Database configuration is missing or invalid")
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="The database is not configured",
+        ) from exc
     assert session_factory is not None
     async with session_factory() as session:
         yield session

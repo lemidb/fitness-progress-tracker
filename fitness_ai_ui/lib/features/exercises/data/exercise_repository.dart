@@ -15,6 +15,7 @@ class ExerciseRepository {
 
   Future<List<Exercise>> getExercises({String? search, String? muscleGroup}) async {
     final data = await _api.getJson('/api/v1/exercises', query: {
+      'limit': 100, // The API's maximum; its default of 50 would hide part of the library.
       if (search != null && search.isNotEmpty) 'search': search,
       if (muscleGroup != null && muscleGroup.isNotEmpty) 'muscle_group': muscleGroup,
     });
@@ -22,6 +23,7 @@ class ExerciseRepository {
     return data.whereType<Map<String, dynamic>>().map(Exercise.fromJson).toList();
   }
 
+  /// Supported by the API; no screen offers custom exercises yet.
   Future<Exercise> createExercise(Map<String, dynamic> data) async {
     final response = await _api.postJson('/api/v1/exercises', data);
     return Exercise.fromJson(response as Map<String, dynamic>);

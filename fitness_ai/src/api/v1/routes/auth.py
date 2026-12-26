@@ -14,7 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.api.middleware.auth import get_supabase_user
 from src.core.config import get_settings
-from src.data.database import get_db
+from src.data.database import describe_db_error, get_db
 from src.data.models.training_profile import UserTrainingProfile as UserTrainingProfileRow
 from src.core.models.phase2_schemas import UserTrainingProfileResponse, UserTrainingProfileUpdate
 
@@ -35,6 +35,22 @@ class UserProfile(BaseModel):
     email: str | None = None
 
 
+def _display_username(user: dict) -> str | None:
+    """Return the chosen username, else the name supplied by an OAuth provider.
+
+    Google users have no ``username`` until they set one. Provider names are fitted
+    to the username limits so clients can offer them back as an editable default.
+    """
+    metadata = user.get("user_metadata") or {}
+    for key in ("username", "name", "full_name"):
+        value = metadata.get(key)
+        if isinstance(value, str):
+            cleaned = " ".join(value.split())[:50].rstrip()
+            if len(cleaned) >= 2:
+                return cleaned
+    return None
+
+
 class AccountDeletionResponse(BaseModel):
     deleted: bool
     message: str
@@ -43,10 +59,9 @@ class AccountDeletionResponse(BaseModel):
 @router.get("/me", response_model=UserProfile)
 async def me(user: Annotated[dict, Depends(get_supabase_user)]) -> UserProfile:
     """Return the currently authenticated Supabase user profile."""
-    metadata = user.get("user_metadata") or {}
     return UserProfile(
         user_id=str(user["id"]),
-        username=metadata.get("username") or metadata.get("name"),
+        username=_display_username(user),
         email=user.get("email"),
     )
 
@@ -102,7 +117,7 @@ async def delete_account(
             )
     except (SQLAlchemyError, RuntimeError) as exc:
         await db.rollback()
-        logger.exception("Could not prepare account data deletion for user=%s", user_id)
+        logger.error("Could not prepare account data deletion for user=%s: %s", user_id, describe_db_error(exc))
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Account data could not be prepared for deletion",
@@ -141,9 +156,10 @@ async def delete_account(
         await db.commit()
     except SQLAlchemyError as exc:
         await db.rollback()
-        logger.exception(
-            "Supabase account was deleted but legacy data cleanup failed for user=%s",
+        logger.error(
+            "Supabase account was deleted but legacy data cleanup failed for user=%s: %s",
             user_id,
+            describe_db_error(exc),
         )
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -160,10 +176,9 @@ async def delete_account(
 
 
 def _profile_response(user: dict, profile: UserTrainingProfileRow | None) -> UserTrainingProfileResponse:
-    metadata = user.get("user_metadata") or {}
     return UserTrainingProfileResponse(
         user_id=str(user["id"]),
-        username=metadata.get("username") or metadata.get("name"),
+        username=_display_username(user),
         email=user.get("email"),
         goal=profile.goal if profile else None,
         age=profile.age if profile else None,
@@ -233,6 +248,7 @@ async def update_profile(
         await db.commit()
     except Exception as exc:
         await db.rollback()
+        logger.error("Training profile save failed for user=%s: %s", user_id, describe_db_error(exc))
         raise HTTPException(status_code=503, detail="Training profile could not be saved") from exc
 
     if "username" in payload.model_fields_set:
@@ -242,10 +258,8 @@ async def update_profile(
             raise HTTPException(status_code=503, detail="Username could not be updated")
 
         metadata = dict(user.get("user_metadata") or {})
-        if username is None:
-            metadata.pop("username", None)
-        else:
-            metadata["username"] = username
+        # Supabase merges this into the stored metadata; an explicit null removes the key.
+        metadata["username"] = username
 
         try:
             async with httpx.AsyncClient(timeout=5.0) as client:
@@ -260,6 +274,9 @@ async def update_profile(
         except httpx.HTTPError as exc:
             raise HTTPException(status_code=503, detail="Username could not be updated") from exc
 
+        if response.status_code == 429 or response.status_code >= 500:
+            logger.warning("Supabase username update failed for user=%s with status=%s", user_id, response.status_code)
+            raise HTTPException(status_code=503, detail="Username could not be updated")
         if response.status_code not in {200, 201}:
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
