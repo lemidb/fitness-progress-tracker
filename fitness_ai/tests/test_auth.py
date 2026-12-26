@@ -367,3 +367,90 @@ def test_account_deletion_openapi_has_confirmation_response_and_no_user_id_input
 
     assert operation.get("parameters", []) == []
     assert "AccountDeletionResponse" in operation["responses"]["200"]["content"]["application/json"]["schema"]["$ref"]
+
+
+GOOGLE_USER = {
+    "id": "c3a2f12d-448f-4a37-9e56-93a34852f2e1",
+    "email": "athlete@example.com",
+    "app_metadata": {"provider": "google", "providers": ["google"]},
+    "user_metadata": {
+        "iss": "https://accounts.google.com",
+        "sub": "1234567890",
+        "full_name": "Google Athlete",
+        "email_verified": True,
+    },
+}
+
+
+class EmptyProfileDatabase:
+    async def execute(self, query):
+        return SimpleNamespace(scalar_one_or_none=lambda: None)
+
+    def add(self, value):
+        return None
+
+    async def commit(self):
+        return None
+
+    async def rollback(self):
+        return None
+
+
+def google_client(monkeypatch, metadata: dict | None = None):
+    """Run requests as a Google user, through the real bearer-token check."""
+    settings = SimpleNamespace(
+        supabase_url="https://example.supabase.co", supabase_anon_key="test-anon-key"
+    )
+    user = {**GOOGLE_USER, "user_metadata": metadata or GOOGLE_USER["user_metadata"]}
+    sent = []
+
+    class Client(FakeAsyncClient):
+        response = FakeResponse(200, user)
+
+        async def put(self, url: str, headers: dict, json: dict):
+            sent.append(json["data"])
+            merged = {**user["user_metadata"], **json["data"]}
+            merged = {key: value for key, value in merged.items() if value is not None}
+            return FakeResponse(200, {**user, "user_metadata": merged})
+
+    monkeypatch.setattr(auth_module, "get_settings", lambda: settings)
+    monkeypatch.setattr(auth_route_module, "get_settings", lambda: settings)
+    monkeypatch.setattr(auth_module.httpx, "AsyncClient", Client)
+    monkeypatch.setitem(app.dependency_overrides, get_db, EmptyProfileDatabase)
+    client = TestClient(app, headers={"Authorization": "Bearer supabase-access-token"})
+    return client, sent
+
+
+def test_google_user_without_username_gets_provider_name(monkeypatch):
+    client, _ = google_client(monkeypatch)
+
+    me = client.get("/api/v1/auth/me")
+    profile = client.get("/api/v1/auth/profile")
+
+    assert me.status_code == profile.status_code == 200
+    assert me.json()["username"] == profile.json()["username"] == "Google Athlete"
+    assert profile.json()["unit_system"] == "metric"
+
+
+def test_google_user_can_set_then_clear_username(monkeypatch):
+    client, sent = google_client(monkeypatch)
+    response = client.patch("/api/v1/auth/profile", json={"username": "Lifter", "age": 30})
+    assert response.status_code == 200
+    assert response.json()["username"] == "Lifter"
+    assert response.json()["age"] == 30
+
+    client, sent = google_client(
+        monkeypatch, {**GOOGLE_USER["user_metadata"], "username": "Lifter"}
+    )
+    response = client.patch("/api/v1/auth/profile", json={"username": None})
+    assert response.status_code == 200
+    assert sent[0]["username"] is None
+    assert response.json()["username"] == "Google Athlete"
+
+
+def test_provider_names_are_fitted_to_username_limits(monkeypatch):
+    client, _ = google_client(monkeypatch, {"name": "x" * 80})
+    assert client.get("/api/v1/auth/me").json()["username"] == "x" * 50
+
+    client, _ = google_client(monkeypatch, {"name": "J", "full_name": 7})
+    assert client.get("/api/v1/auth/me").json()["username"] is None

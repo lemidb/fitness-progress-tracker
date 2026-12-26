@@ -233,7 +233,7 @@ def test_public_youtube_request_uses_interactions_without_retention(monkeypatch)
         def json(self):
             return {
                 "steps": [
-                    {"type": "model_output", "content": [{"type": "text", "text": '{"form_score":8,"range_of_motion":90,"feedback":["Stable stance."]}'}]}
+                    {"type": "model_output", "content": [{"type": "text", "text": '{"movement_visible":true,"form_score":8,"range_of_motion":90,"feedback":["Stable stance."]}'}]}
                 ]
             }
 
@@ -376,7 +376,7 @@ def test_gemini_fallback_uses_strict_schema_after_primary_503(monkeypatch):
                             "type": "model_output",
                             "content": [{
                                 "type": "text",
-                                "text": '{\n  "form_score": 7.0,\n  "range_of_motion": 70,\n  "feedback": ["Maintain a neutral spine throughout the movement", "Hinge further back at the hips for a better stretch"]\n}',
+                                "text": '{\n  "movement_visible": true,\n  "form_score": 7.0,\n  "range_of_motion": 70,\n  "feedback": ["Maintain a neutral spine throughout the movement", "Hinge further back at the hips for a better stretch"]\n}',
                             }],
                         }
                     ]

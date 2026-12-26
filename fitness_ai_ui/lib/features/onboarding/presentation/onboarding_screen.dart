@@ -103,7 +103,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
   void _populateControllers(UserProfile profile) {
     final user = ref.read(authStateControllerProvider);
-    final userMetaName = user?.userMetadata?['username'] as String?;
+    final userMetaName = metadataUsername(user);
 
     _usernameController.text = profile.username ?? userMetaName ?? '';
     _ageController.text = profile.age?.toString() ?? '';

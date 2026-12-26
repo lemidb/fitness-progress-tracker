@@ -1,15 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../core/errors/app_exception.dart';
 import '../../core/formatting/units.dart';
 import '../../core/models/workout.dart';
 import '../exercises/presentation/exercise_picker_sheet.dart';
-import '../ai_labs/application/training_analysis_provider.dart';
 import '../ai_labs/presentation/exercise_insights_card.dart';
 import '../profile/application/profile_provider.dart';
-import '../history/application/history_provider.dart';
-import '../recommendations/application/recommendations_provider.dart';
 import 'application/workout_builder_notifier.dart';
+import 'application/workout_refresh.dart';
 import 'data/workout_repository.dart';
 import '../../theme/app_theme.dart';
 
@@ -23,6 +22,7 @@ class LogWorkoutScreen extends ConsumerWidget {
     final entries = builderState.entries;
     final metadata = builderState.metadata;
     final units = ref.watch(unitsProvider);
+    final saving = builderState.isSaving;
 
     return Scaffold(
       appBar: AppBar(
@@ -32,10 +32,10 @@ class LogWorkoutScreen extends ConsumerWidget {
             TextButton.icon(
               icon: const Icon(Icons.check),
               label: Text(
-                builderState.hasOpenSession ? 'Finish & Save' : 'Save Session',
+                saving ? 'Saving…' : (builderState.hasOpenSession ? 'Finish & Save' : 'Save Session'),
                 style: const TextStyle(fontWeight: FontWeight.bold),
               ),
-              onPressed: () => _saveEntries(context, ref, builderState.entries),
+              onPressed: saving ? null : () => _save(context, ref),
             )
           else if (builderState.hasOpenSession)
             TextButton.icon(
@@ -50,51 +50,55 @@ class LogWorkoutScreen extends ConsumerWidget {
             ),
         ],
       ),
-      body: entries.isEmpty
-          ? (builderState.hasOpenSession
-              ? Column(
-                  children: [
-                    _buildOpenSessionBanner(theme, builderState.savedEntryCount),
-                    Expanded(child: _buildEmptyState(context, theme)),
-                  ],
-                )
-              : _buildEmptyState(context, theme))
-          : ListView(
-              padding: const EdgeInsets.only(bottom: 100),
-              children: [
-                if (builderState.hasOpenSession) _buildOpenSessionBanner(theme, builderState.savedEntryCount),
-                ...entries.asMap().entries.map((e) => _buildEntryCard(context, ref, theme, units, e.key, e.value)),
-                const SizedBox(height: 16),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                  child: FilledButton.tonalIcon(
-                    onPressed: () => showExercisePicker(context),
-                    icon: const Icon(Icons.add),
-                    label: const Text('Add another exercise'),
-                    style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+      // Edits made during a save would be lost or logged twice.
+      body: AbsorbPointer(
+        absorbing: saving,
+        child: entries.isEmpty
+            ? (builderState.hasOpenSession
+                ? Column(
+                    children: [
+                      _buildOpenSessionBanner(theme, builderState.savedEntryCount),
+                      Expanded(child: _buildEmptyState(context, theme)),
+                    ],
+                  )
+                : _buildEmptyState(context, theme))
+            : ListView(
+                padding: const EdgeInsets.only(bottom: 100),
+                children: [
+                  if (builderState.hasOpenSession) _buildOpenSessionBanner(theme, builderState.savedEntryCount),
+                  ...entries.asMap().entries.map((e) => _buildEntryCard(context, ref, theme, units, e.key, e.value)),
+                  const SizedBox(height: 16),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                    child: FilledButton.tonalIcon(
+                      onPressed: () => showExercisePicker(context),
+                      icon: const Icon(Icons.add),
+                      label: const Text('Add another exercise'),
+                      style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+                    ),
                   ),
-                ),
-                const SizedBox(height: 32),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                  child: Text('How do you feel?', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-                  child: Text(
-                    'Optional. Leave any of these unset if you\'d rather not say.',
-                    style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                  const SizedBox(height: 32),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                    child: Text('How do you feel?', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
                   ),
-                ),
-                _buildVitalsSlider(context, ref, 'Mood', Icons.sentiment_satisfied, metadata.mood, (val) => ref.read(workoutBuilderProvider.notifier).updateMetadata(mood: val)),
-                _buildVitalsSlider(context, ref, 'Energy', Icons.bolt, metadata.energy, (val) => ref.read(workoutBuilderProvider.notifier).updateMetadata(energy: val)),
-                _buildVitalsSlider(context, ref, 'Sleep', Icons.bedtime, metadata.sleepQuality, (val) => ref.read(workoutBuilderProvider.notifier).updateMetadata(sleepQuality: val)),
-              ],
-            ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                    child: Text(
+                      'Optional. Leave any of these unset if you\'d rather not say.',
+                      style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                    ),
+                  ),
+                  _buildVitalsSlider(context, ref, 'Mood', Icons.sentiment_satisfied, metadata.mood, (val) => ref.read(workoutBuilderProvider.notifier).updateMetadata(mood: val)),
+                  _buildVitalsSlider(context, ref, 'Energy', Icons.bolt, metadata.energy, (val) => ref.read(workoutBuilderProvider.notifier).updateMetadata(energy: val)),
+                  _buildVitalsSlider(context, ref, 'Sleep', Icons.bedtime, metadata.sleepQuality, (val) => ref.read(workoutBuilderProvider.notifier).updateMetadata(sleepQuality: val)),
+                ],
+              ),
+      ),
       floatingActionButton: entries.isEmpty
           ? null
           : FloatingActionButton.extended(
-              onPressed: () => showExercisePicker(context),
+              onPressed: saving ? null : () => showExercisePicker(context),
               icon: const Icon(Icons.add),
               label: const Text('Exercise'),
             ),
@@ -137,7 +141,7 @@ class LogWorkoutScreen extends ConsumerWidget {
                 TextButton.icon(
                   icon: const Icon(Icons.check, size: 18),
                   label: const Text('Save'),
-                  onPressed: () => _saveEntries(context, ref, [entry], single: true),
+                  onPressed: () => _save(context, ref, entryIndex: entryIndex),
                 ),
                 IconButton(
                   tooltip: 'Remove exercise',
@@ -314,24 +318,26 @@ class LogWorkoutScreen extends ConsumerWidget {
     );
   }
 
-  /// Saves [entries]. With [single], the entry is added to the open session (created
-  /// on first save) and the builder stays open; otherwise the whole session is finished.
-  Future<void> _saveEntries(
-    BuildContext context,
-    WidgetRef ref,
-    List<WorkoutEntry> entries, {
-    bool single = false,
-  }) async {
+  /// With [entryIndex], that entry is added to the open session (created on first
+  /// save) and the builder stays open; otherwise the whole session is finished.
+  Future<void> _save(BuildContext context, WidgetRef ref, {int? entryIndex}) async {
     final notifier = ref.read(workoutBuilderProvider.notifier);
+    if (!notifier.beginSave()) return;
+    final single = entryIndex != null;
+    // Read now, not at build time: tapping Save also commits a number being typed.
+    final all = ref.read(workoutBuilderProvider).entries;
+    final entries = single ? [all[entryIndex]] : all;
     final messenger = ScaffoldMessenger.of(context);
     try {
       final response = await ref.read(workoutRepositoryProvider).logWorkout(notifier.payloadFor(entries));
+      if (!context.mounted) return; // Signed out meanwhile; the draft is gone.
       if (single) {
         notifier.markEntrySaved(entries.single, response.sessionId);
+        notifier.endSave();
       } else {
         notifier.clearSession();
       }
-      refreshAfterWorkoutSaved(ref);
+      refreshWorkoutData(ref);
 
       final prs = response.insights.where((insight) => insight.isPr).map((insight) => insight.exercise).toList();
       final base = single ? 'Exercise added to this session.' : 'Session saved.';
@@ -342,9 +348,13 @@ class LogWorkoutScreen extends ConsumerWidget {
         ),
       );
     } catch (e) {
-      messenger.showSnackBar(
-        SnackBar(content: Text('Couldn\'t save. $e'), backgroundColor: AppTheme.errorRose),
-      );
+      if (!context.mounted) return;
+      notifier.endSave();
+      // After a dropped connection the server may still have saved the workout.
+      final message = e is NetworkException
+          ? 'Couldn\'t confirm the save. Check History before trying again.'
+          : 'Couldn\'t save. $e';
+      messenger.showSnackBar(SnackBar(content: Text(message), backgroundColor: AppTheme.errorRose));
     }
   }
 
@@ -414,13 +424,6 @@ class LogWorkoutScreen extends ConsumerWidget {
       ),
     );
   }
-}
-
-/// Refreshes every screen that shows workout-derived data after a save.
-void refreshAfterWorkoutSaved(WidgetRef ref) {
-  ref.invalidate(trainingAnalysisProvider);
-  ref.invalidate(workoutHistoryProvider);
-  ref.invalidate(goalRecommendationsProvider);
 }
 
 /// A number with -/+ buttons (48dp tall) and an editable value in the middle.
@@ -497,10 +500,11 @@ class _NumberInputFieldState extends State<_NumberInputField> {
   @override
   void didUpdateWidget(covariant _NumberInputField oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.value == widget.value) return;
+    final typed = double.tryParse(_controller.text);
     final text = _format(widget.value);
-    if (oldWidget.value != widget.value && _controller.text != text) {
-      _controller.text = text;
-    }
+    // Leave the user's own typing alone; only outside changes replace it.
+    if (typed == null || _format(typed) != text) _controller.text = text;
   }
 
   @override
@@ -509,13 +513,16 @@ class _NumberInputFieldState extends State<_NumberInputField> {
     super.dispose();
   }
 
-  void _commit() {
-    final number = double.tryParse(_controller.text);
-    if (number == null) {
-      _controller.text = _format(widget.value);
-      return;
-    }
-    widget.onChanged(number);
+  /// Applies each keystroke, so Save always includes what is on screen. The text is
+  /// rounded, so an untouched field must not write its value back.
+  void _onChanged(String text) {
+    final number = double.tryParse(text);
+    if (number != null) widget.onChanged(number);
+  }
+
+  /// Restores the last value if the field was left empty or unfinished.
+  void _tidy() {
+    if (double.tryParse(_controller.text) == null) _controller.text = _format(widget.value);
   }
 
   @override
@@ -539,9 +546,10 @@ class _NumberInputFieldState extends State<_NumberInputField> {
             ? FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d*'))
             : FilteringTextInputFormatter.digitsOnly,
       ],
-      onSubmitted: (_) => _commit(),
+      onChanged: _onChanged,
+      onSubmitted: (_) => _tidy(),
       onTapOutside: (_) {
-        _commit();
+        _tidy();
         FocusManager.instance.primaryFocus?.unfocus();
       },
     );

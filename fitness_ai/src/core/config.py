@@ -13,9 +13,13 @@ class Settings(BaseSettings):
 
     # ── App ──────────────────────────────────────────────────────────────────
     app_env: str = "development"
-    app_debug: bool = True
+    app_debug: bool = False
     app_title: str = "Fitness AI API"
     app_version: str = "1.0.0"
+
+    # Comma-separated browser origins allowed by CORS, e.g. "https://app.example.com".
+    # The mobile app is not a browser and needs no entry here.
+    cors_origins: str = ""
 
     # ── Google ───────────────────────────────────────────────────────────────
     google_credentials_file: str = "credentials/google_oauth.json"
@@ -23,8 +27,6 @@ class Settings(BaseSettings):
     google_service_account_file: str = ""
     google_oauth_client_id: str = ""
     google_oauth_client_secret: str = ""
-    google_spreadsheet_key: str = ""
-    google_worksheet_name: str = "WorkoutLog"
     google_calendar_id: str = "primary"
 
     # ── Database ─────────────────────────────────────────────────────────────
@@ -46,7 +48,20 @@ class Settings(BaseSettings):
 
     @property
     def is_production(self) -> bool:
-        return self.app_env == "production"
+        return self.app_env.strip().lower() in {"production", "prod"}
+
+    @property
+    def debug_enabled(self) -> bool:
+        """Debug output is never enabled in production, whatever APP_DEBUG says."""
+        return self.app_debug and not self.is_production
+
+    @property
+    def allowed_cors_origins(self) -> list[str]:
+        """Explicit origins only in production; any origin is accepted elsewhere if unset."""
+        origins = [item.strip().rstrip("/") for item in self.cors_origins.split(",") if item.strip()]
+        if self.is_production:
+            return [origin for origin in origins if origin != "*"]
+        return origins or ["*"]
 
     @property
     def credentials_dir(self) -> Path:

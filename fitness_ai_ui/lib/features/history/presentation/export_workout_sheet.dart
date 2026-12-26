@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,6 +7,25 @@ import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import '../data/history_repository.dart';
 import '../../../theme/app_theme.dart';
+
+/// UTC bounds covering whole local days: [start] from midnight, [end] to its last moment.
+({String? startAt, String? endAt}) exportRange(DateTime? start, DateTime? end) => (
+      startAt: start == null ? null : DateTime(start.year, start.month, start.day).toUtc().toIso8601String(),
+      endAt: end == null
+          ? null
+          : DateTime(end.year, end.month, end.day + 1)
+              .subtract(const Duration(milliseconds: 1))
+              .toUtc()
+              .toIso8601String(),
+    );
+
+/// Whether an export response holds no sessions (a CSV then has only its header row).
+bool isEmptyExport(String data, String format) {
+  if (data.trim().isEmpty) return true;
+  if (format == 'csv') return const LineSplitter().convert(data.trim()).length < 2;
+  final decoded = jsonDecode(data);
+  return decoded is Map && decoded['session_count'] == 0;
+}
 
 class ExportWorkoutSheet extends ConsumerStatefulWidget {
   const ExportWorkoutSheet({super.key});
@@ -54,16 +74,14 @@ class _ExportWorkoutSheetState extends ConsumerState<ExportWorkoutSheet> {
     setState(() => _isLoading = true);
 
     try {
-      final startStr = _startAt != null ? DateFormat('yyyy-MM-dd').format(_startAt!) : null;
-      final endStr = _endAt != null ? DateFormat('yyyy-MM-dd').format(_endAt!) : null;
-      
+      final range = exportRange(_startAt, _endAt);
       final data = await ref.read(historyRepositoryProvider).exportWorkouts(
-        startAt: startStr,
-        endAt: endStr,
+        startAt: range.startAt,
+        endAt: range.endAt,
         format: _format,
       );
 
-      if (data.isEmpty || data == '[]' || data == '{}') {
+      if (isEmptyExport(data, _format)) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(content: Text('No workout data found for this range.')),
@@ -77,7 +95,6 @@ class _ExportWorkoutSheetState extends ConsumerState<ExportWorkoutSheet> {
       await file.writeAsString(data);
 
       if (mounted) {
-        Navigator.pop(context);
         final box = context.findRenderObject() as RenderBox?;
         await SharePlus.instance.share(
           ShareParams(
@@ -86,6 +103,7 @@ class _ExportWorkoutSheetState extends ConsumerState<ExportWorkoutSheet> {
             sharePositionOrigin: box != null ? box.localToGlobal(Offset.zero) & box.size : null,
           ),
         );
+        if (mounted) Navigator.pop(context);
       }
     } catch (e) {
       if (mounted) {

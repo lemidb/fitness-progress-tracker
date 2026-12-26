@@ -53,7 +53,10 @@ class WorkoutSession(Base):
     notes: Mapped[str] = mapped_column(Text, nullable=False, default="")
 
     entries: Mapped[list["WorkoutLog"]] = relationship(
-        back_populates="session", cascade="all, delete-orphan", lazy="selectin"
+        back_populates="session",
+        cascade="all, delete-orphan",
+        lazy="selectin",
+        order_by="WorkoutLog.id",
     )
 
 
@@ -91,7 +94,10 @@ class WorkoutLog(Base):
 
     session: Mapped[WorkoutSession] = relationship(back_populates="entries")
     sets: Mapped[list["WorkoutSet"]] = relationship(
-        back_populates="workout_log", cascade="all, delete-orphan", lazy="selectin"
+        back_populates="workout_log",
+        cascade="all, delete-orphan",
+        lazy="selectin",
+        order_by="WorkoutSet.set_number",
     )
 
 

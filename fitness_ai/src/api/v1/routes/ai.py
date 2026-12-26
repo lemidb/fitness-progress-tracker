@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import mimetypes
 import uuid
 from datetime import datetime, timedelta, timezone
@@ -35,8 +36,10 @@ from src.data.database import get_db
 from src.data.models.fitness import Exercise, WorkoutLog, WorkoutSession
 from src.data.models.training_profile import UserTrainingProfile
 from src.core.services.goal_recommendations import build_goal_recommendations
+from src.core.services.strength import estimate_one_rm
 
 router = APIRouter(prefix="/ai", tags=["ai"])
+logger = logging.getLogger(__name__)
 GEMINI_VIDEO_LIMIT = 100 * 1024 * 1024
 GEMINI_API_ROOT = "https://generativelanguage.googleapis.com/v1beta"
 SUPPORTED_VIDEO_TYPES = {
@@ -60,10 +63,6 @@ def _user_uuid(user_id: str) -> uuid.UUID:
         return uuid.UUID(user_id)
     except ValueError as exc:
         raise HTTPException(status_code=401, detail="Invalid Supabase user ID") from exc
-
-
-def _one_rm(weight: float, reps: int) -> float:
-    return weight * (1 + reps / 30) if 0 < reps <= 30 and weight > 0 else weight
 
 
 def _percent_change(first: float, last: float) -> float | None:
@@ -140,7 +139,7 @@ def _build_training_analysis(
                     weight_kg=float(item.weight_kg),
                     rpe=float(item.rpe) if item.rpe is not None else None,
                     volume_kg_reps=float(item.weight_kg) * item.reps,
-                    estimated_1rm_kg=round(_one_rm(float(item.weight_kg), item.reps), 2),
+                    estimated_1rm_kg=round(estimate_one_rm(float(item.weight_kg), item.reps), 2),
                 )
                 for item in sorted(entry.sets, key=lambda item: item.set_number)
             ]
@@ -322,7 +321,7 @@ async def get_exercise_insights(
     entries = [row[0] for row in history_rows]
     historical_workouts = int(history_rows[0][1]) if history_rows else 0
     estimates = [
-        max((_one_rm(float(item.weight_kg), item.reps) for item in entry.sets), default=0.0)
+        max((estimate_one_rm(float(item.weight_kg), item.reps) for item in entry.sets), default=0.0)
         for entry in entries
     ]
     estimates = [value for value in estimates if value > 0]
@@ -434,9 +433,10 @@ async def _analyze_with_gemini(
 
     prompt = (
         "Analyze the uploaded exercise video for movement quality. Return only JSON with keys "
-        '"form_score" (number 0-10), "range_of_motion" (number 0-100), and "feedback" '
-        "(array of concise observations). Do not infer injury or diagnose. If the movement is not "
-        "visible enough, state that in feedback and use conservative scores. Exercise: " + exercise
+        '"movement_visible" (boolean), "form_score" (number 0-10), "range_of_motion" (number 0-100), and "feedback" '
+        "(array of concise observations). Do not infer injury or diagnose. Set "
+        "movement_visible to false if the clip does not clearly show a person performing this exercise; "
+        "never guess scores for a movement you cannot see, use 0 for both instead. Exercise: " + exercise
     )
     input_items: list[dict[str, Any]]
     uploaded_file_name: str | None = None
@@ -509,7 +509,8 @@ async def _analyze_with_gemini(
                 status_code=422,
                 detail="Gemini could not access this YouTube video. It must be public; upload a local copy for private or unlisted videos.",
             )
-        useful_detail = provider_detail[:300] if provider_detail else "No provider detail was returned."
+        # Provider text can name internal models, projects and quotas, so clients never get it.
+        logger.warning("Gemini form analysis failed: model=%s status=%s", selected_model, response.status_code)
         if response.status_code in {429, 500, 502, 503, 504}:
             retry_after = response.headers.get("Retry-After")
             detail = (
@@ -520,7 +521,6 @@ async def _analyze_with_gemini(
                 detail = f"{detail} Retry in about {retry_after} seconds."
             elif retry_after:
                 detail = f"{detail} Follow the Retry-After header before retrying."
-            detail = f"{detail} Provider message: {useful_detail}"
             raise HTTPException(
                 status_code=503,
                 detail=detail,
@@ -528,7 +528,7 @@ async def _analyze_with_gemini(
             )
         raise HTTPException(
             status_code=502,
-            detail=f"Gemini rejected the video request (HTTP {response.status_code}): {useful_detail}",
+            detail="The analysis service rejected this video. Try a different clip.",
         )
     try:
         response_data = response.json()
@@ -553,6 +553,14 @@ async def _analyze_with_gemini(
         feedback = [item[:500] for item in parsed_output.feedback]
     except (KeyError, IndexError, TypeError, ValueError, json.JSONDecodeError) as exc:
         raise HTTPException(status_code=502, detail="Form analysis provider returned an invalid result") from exc
+    if not parsed_output.movement_visible:
+        raise HTTPException(
+            status_code=422,
+            detail=(
+                f"The analysis could not clearly see {exercise} in this video, so no score was given. "
+                "Try a clip that shows your whole body and the full movement."
+            ),
+        )
     return score, range_of_motion, feedback, selected_model
 
 
@@ -596,41 +604,41 @@ async def _upload_gemini_video(video_bytes: bytes, mime_type: str) -> tuple[str,
             if not file_name or not file_uri:
                 raise HTTPException(status_code=502, detail="Gemini returned incomplete video file metadata")
 
-            for _ in range(30):
-                state = file_data.get("state")
-                if state == "ACTIVE":
-                    return file_uri, file_name
-                if state == "FAILED":
+            ready = False
+            try:
+                for _ in range(30):
+                    state = file_data.get("state")
+                    if state == "ACTIVE":
+                        ready = True
+                        return file_uri, file_name
+                    if state == "FAILED":
+                        raise HTTPException(status_code=502, detail="Gemini could not process the uploaded video")
+                    await asyncio.sleep(2)
+                    file_response = await client.get(
+                        f"{GEMINI_API_ROOT}/{file_name}",
+                        headers={"x-goog-api-key": api_key},
+                    )
+                    if file_response.status_code >= 400:
+                        raise _gemini_upload_error(file_response)
+                    file_data = file_response.json()
+                raise HTTPException(status_code=504, detail="Gemini video processing timed out; try a shorter clip")
+            finally:
+                # The user's video must not outlive a failed analysis.
+                if not ready:
                     await _delete_gemini_file(file_name, client)
-                    raise HTTPException(status_code=502, detail="Gemini could not process the uploaded video")
-                await asyncio.sleep(2)
-                file_response = await client.get(
-                    f"{GEMINI_API_ROOT}/{file_name}",
-                    headers={"x-goog-api-key": api_key},
-                )
-                if file_response.status_code >= 400:
-                    raise _gemini_upload_error(file_response)
-                file_data = file_response.json()
-            await _delete_gemini_file(file_name, client)
-            raise HTTPException(status_code=504, detail="Gemini video processing timed out; try a shorter clip")
     except HTTPException:
         raise
-    except httpx.HTTPError as exc:
+    except (httpx.HTTPError, ValueError) as exc:
         raise HTTPException(status_code=502, detail="Video upload to Gemini failed") from exc
 
 
 def _gemini_upload_error(response: httpx.Response) -> HTTPException:
-    try:
-        detail = response.json().get("error", {}).get("message", "")
-    except (ValueError, AttributeError):
-        detail = ""
+    logger.warning("Gemini video upload failed with status=%s", response.status_code)
     retry_after = response.headers.get("Retry-After")
     if response.status_code in {429, 503}:
         message = "Gemini video upload is temporarily unavailable or rate limited. Please retry shortly."
         if retry_after and retry_after.isdigit():
             message = f"Gemini video upload is temporarily unavailable or rate limited. Retry in about {retry_after} seconds."
-        if detail:
-            message = f"{message} Provider message: {detail[:300]}"
         return HTTPException(
             status_code=503,
             detail=message,
@@ -638,7 +646,7 @@ def _gemini_upload_error(response: httpx.Response) -> HTTPException:
         )
     return HTTPException(
         status_code=502,
-        detail=f"Gemini video upload failed (HTTP {response.status_code}): {detail[:300] or 'No provider detail was returned.'}",
+        detail="The analysis service could not accept this video. Try a different clip.",
     )
 
 
@@ -669,6 +677,9 @@ async def analyze_form(
 ) -> FormAnalysisResponse:
     """Analyze an uploaded clip or a public YouTube URL without retaining the video."""
     del current_user  # Authentication is required even though the model call is stateless.
+    exercise = exercise.strip()
+    if not exercise:
+        raise HTTPException(status_code=422, detail="Choose an exercise to analyze")
     if bool(video) == bool(video_url):
         raise HTTPException(status_code=422, detail="Provide exactly one of video or video_url")
 
@@ -683,10 +694,10 @@ async def analyze_form(
         _youtube_video_uri(video_url or "")
 
     score, range_of_motion, feedback, model = await _analyze_with_gemini(
-        exercise.strip(), video_bytes, mime_type, video_url
+        exercise, video_bytes, mime_type, video_url
     )
     return FormAnalysisResponse(
-        exercise=exercise.strip(),
+        exercise=exercise,
         form_score=round(score, 2),
         range_of_motion=round(range_of_motion, 2),
         feedback=feedback,

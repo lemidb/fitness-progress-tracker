@@ -1,0 +1,14 @@
+# Only src/ and the requirements files are needed to build the image.
+.env
+.env.*
+credentials/
+temp/
+myenv312/
+.venv/
+venv/
+**/__pycache__/
+.pytest_cache/
+tests/
+scripts/
+*.md
+.git

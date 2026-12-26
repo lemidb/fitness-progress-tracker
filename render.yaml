@@ -9,18 +9,27 @@ services:
     healthCheckPath: /health
     envVars:
       - key: PYTHON_VERSION
-        value: 3.12.0
+        value: 3.12.10
       - key: APP_ENV
         value: production
       - key: APP_DEBUG
         value: "false"
+      # Optional: comma-separated browser origins. The mobile app needs none.
       - key: CORS_ORIGINS
+        sync: false
+      # Required: the API checks the database at startup and will not start without it.
+      - key: DATABASE_URL
         sync: false
       - key: SUPABASE_URL
         sync: false
       - key: SUPABASE_ANON_KEY
         sync: false
+      # Server only; needed for in-app account deletion.
       - key: SUPABASE_SERVICE_ROLE_KEY
         sync: false
       - key: GEMINI_API_KEY
         sync: false
+      - key: GEMINI_MODEL
+        value: gemini-2.5-flash
+      - key: GEMINI_FALLBACK_MODEL
+        value: gemini-3.5-flash-lite

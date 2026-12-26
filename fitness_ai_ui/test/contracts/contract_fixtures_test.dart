@@ -93,7 +93,7 @@ void main() {
     expect(progress.prs, hasLength(3));
     expect(progress.maxWeight, 85.0);
     expect(progress.trend.direction, 'improving');
-    expect(progress.trend.projectedWeight, 102.5);
+    expect(progress.trend.projectedWeight, 100.0);
   });
 
   test('exercise progress with too little history has no projection', () {

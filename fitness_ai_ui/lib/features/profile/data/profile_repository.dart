@@ -25,28 +25,6 @@ class ProfileRepository {
       throw Exception(parseApiError(e));
     }
   }
-
-  /// Full profile update fallback
-  Future<UserProfile> updateProfile(UserProfile profile) async {
-    try {
-      final api = ref.read(fitnessApiProvider);
-      final map = profile.toJson();
-      map.removeWhere((key, value) => value == null);
-      return await api.updateProfile(map);
-    } catch (e) {
-      throw Exception(parseApiError(e));
-    }
-  }
-
-  /// Permanently delete account via DELETE /api/v1/auth/account
-  Future<Map<String, dynamic>> deleteAccount() async {
-    try {
-      final api = ref.read(fitnessApiProvider);
-      return await api.deleteAccount();
-    } catch (e) {
-      throw Exception(parseApiError(e));
-    }
-  }
 }
 
 final profileRepositoryProvider = Provider((ref) => ProfileRepository(ref));

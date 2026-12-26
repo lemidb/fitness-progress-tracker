@@ -91,7 +91,7 @@ def _fetch_google_email(creds) -> str | None:
         info = service.userinfo().get().execute()
         return info.get("email")
     except Exception as exc:  # noqa: BLE001
-        logger.warning("Could not fetch Google email after OAuth: %s", exc)
+        logger.warning("Could not fetch Google email after OAuth: %s", type(exc).__name__)
         return None
 
 
@@ -137,10 +137,10 @@ async def google_callback(
     try:
         flow.fetch_token(code=payload.code)
     except Exception as exc:
-        logger.error("Google token exchange failed for user=%s: %s", current_user, exc)
+        logger.error("Google token exchange failed for user=%s: %s", current_user, type(exc).__name__)
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Failed to exchange Google authorization code: {exc}",
+            detail="Failed to exchange Google authorization code",
         ) from exc
 
     creds = flow.credentials
@@ -165,9 +165,7 @@ async def google_callback(
         session=session,
     )
 
-    logger.info(
-        "Google account linked for user=%s email=%s", current_user, google_email
-    )
+    logger.info("Google account linked for user=%s", current_user)
     return GoogleConnectedResponse(connected=True, google_email=google_email)
 
 

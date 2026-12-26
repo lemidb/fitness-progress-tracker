@@ -43,7 +43,7 @@ async def list_exercises(
     owner_id = uuid.UUID(current_user)
     query = query.where(or_(Exercise.user_id.is_(None), Exercise.user_id == owner_id))
     if search:
-        query = query.where(func.lower(Exercise.name).contains(search.strip().lower()))
+        query = query.where(Exercise.name.icontains(search.strip(), autoescape=True))
     if muscle_group:
         query = query.where(Exercise.muscle_group == muscle_group.value)
     if exercise_type:

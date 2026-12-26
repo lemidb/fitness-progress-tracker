@@ -20,12 +20,10 @@ class CalendarScreen extends ConsumerWidget {
         title: const Text('Schedule'),
         actions: [
           IconButton(
-            icon: const Icon(Icons.sync),
+            tooltip: 'Refresh',
+            icon: const Icon(Icons.refresh),
             onPressed: () {
               ref.invalidate(calendarEventsProvider);
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Calendar schedule refreshed.')),
-              );
             },
           ),
         ],
@@ -50,60 +48,28 @@ class CalendarScreen extends ConsumerWidget {
               loading: () => const Center(child: CircularProgressIndicator()),
               error: (e, st) => Center(
                 child: Padding(
-                  padding: const EdgeInsets.all(24.0),
-                  child: Card(
-                    elevation: 0,
-                    color: theme.colorScheme.surface,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(20),
-                      side: BorderSide(color: theme.colorScheme.outlineVariant),
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.all(28),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(16),
-                            decoration: BoxDecoration(
-                              color: theme.colorScheme.surfaceContainerHighest,
-                              shape: BoxShape.circle,
-                            ),
-                            child: Icon(Icons.event_note, size: 40, color: theme.colorScheme.primary),
-                          ),
-                          const SizedBox(height: 16),
-                          Text(
-                            'No Workouts Scheduled',
-                            style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            'Plan your upcoming workouts and training sessions.',
-                            textAlign: TextAlign.center,
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                          const SizedBox(height: 20),
-                          FilledButton.icon(
-                            onPressed: () {
-                              showModalBottomSheet(
-                                context: context,
-                                isScrollControlled: true,
-                                backgroundColor: theme.colorScheme.surface,
-                                shape: const RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-                                ),
-                                builder: (ctx) => const CreateEventSheet(),
-                              );
-                            },
-                            icon: const Icon(Icons.add),
-                            label: const Text('Schedule Workout'),
-                          ),
-                        ],
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.cloud_off, size: 40, color: theme.colorScheme.error),
+                      const SizedBox(height: 16),
+                      Text(
+                        'Couldn\'t load your schedule',
+                        style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
                       ),
-                    ),
+                      const SizedBox(height: 8),
+                      Text(
+                        e.toString(),
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                      ),
+                      const SizedBox(height: 20),
+                      FilledButton.tonal(
+                        onPressed: () => ref.invalidate(calendarEventsProvider),
+                        child: const Text('Retry'),
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -220,7 +186,7 @@ class CalendarScreen extends ConsumerWidget {
                                 children: [
                                   Icon(Icons.location_on, size: 16, color: theme.colorScheme.onSurfaceVariant),
                                   const SizedBox(width: 8),
-                                  Text(event.location!, style: theme.textTheme.bodyMedium),
+                                  Expanded(child: Text(event.location!, style: theme.textTheme.bodyMedium)),
                                 ],
                               ),
                             ],

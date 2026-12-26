@@ -63,6 +63,7 @@ class _AiLabsScreenState extends ConsumerState<AiLabsScreen> with SingleTickerPr
           }
           return;
         }
+        if (!mounted) return;
         setState(() {
           _selectedVideo = video;
           _useUrl = false;
@@ -128,17 +129,18 @@ class _AiLabsScreenState extends ConsumerState<AiLabsScreen> with SingleTickerPr
         filePath: !_useUrl ? _selectedVideo!.path : null,
       );
 
+      if (!mounted) return;
       setState(() {
         if (result is Map<String, dynamic>) {
           _analysisResult = result;
         } else if (result is String) {
           _errorFeedback = result;
         } else {
-          _errorFeedback = 'Analysis complete. Unable to parse structured feedback.';
+          _errorFeedback = 'The analysis service returned an unreadable result. Try again.';
         }
       });
     } catch (e) {
-      setState(() => _errorFeedback = describeFormAnalysisError(e));
+      if (mounted) setState(() => _errorFeedback = describeFormAnalysisError(e));
     } finally {
       if (mounted) {
         setState(() {

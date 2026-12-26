@@ -8,6 +8,7 @@ import 'package:intl/intl.dart';
 import '../../core/formatting/icon_utils.dart';
 import '../../core/formatting/units.dart';
 import '../profile/application/profile_provider.dart';
+import '../workout/application/workout_refresh.dart';
 import 'application/history_provider.dart';
 import 'data/history_dtos.dart';
 import 'data/history_repository.dart';
@@ -33,6 +34,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
   }
 
   void _onSearchChanged(String value) {
+    setState(() {}); // Shows or hides the clear button.
     _debounce?.cancel();
     _debounce = Timer(const Duration(milliseconds: 400), () {
       final trimmed = value.trim();
@@ -64,7 +66,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     final messenger = ScaffoldMessenger.of(context);
     try {
       await ref.read(historyRepositoryProvider).deleteSession(session.id);
-      ref.invalidate(workoutHistoryProvider);
+      if (mounted) refreshWorkoutData(ref);
       messenger.showSnackBar(const SnackBar(content: Text('Session deleted.')));
     } catch (e) {
       messenger.showSnackBar(SnackBar(content: Text('Couldn\'t delete the session. $e')));
@@ -128,7 +130,6 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                             onPressed: () {
                               _searchController.clear();
                               _onSearchChanged('');
-                              setState(() {});
                             },
                           ),
                     filled: true,
@@ -142,7 +143,9 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
                 child: Text(
-                  'Last $days days',
+                  (historyAsync.valueOrNull?.records.length ?? 0) >= historyPageSize
+                      ? 'Latest $historyPageSize sessions in the last $days days'
+                      : 'Last $days days',
                   style: theme.textTheme.labelMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                 ),
               ),
@@ -173,7 +176,6 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                             onAction: () {
                               _searchController.clear();
                               _onSearchChanged('');
-                              setState(() {});
                             },
                           )
                         : _StateMessage(

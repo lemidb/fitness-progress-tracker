@@ -3,7 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import '../../core/auth/auth_state.dart';
+import '../../core/auth/google_sign_in.dart';
+import 'google_sign_in_button.dart';
 
 class SignUpScreen extends ConsumerStatefulWidget {
   const SignUpScreen({super.key});
@@ -28,7 +29,14 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
     super.dispose();
   }
 
+  Future<void> _signUpWithGoogle() async {
+    FocusScope.of(context).unfocus();
+    setState(() => _errorMessage = null);
+    await ref.read(googleSignInProvider.notifier).start();
+  }
+
   Future<void> _signUp() async {
+    ref.read(googleSignInProvider.notifier).clearError();
     setState(() {
       _isLoading = true;
       _errorMessage = null;
@@ -43,12 +51,18 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
         }
       );
       
-      if (response.user != null) {
-          ref.read(authStateControllerProvider.notifier).setUser(response.user);
+      // With a session, the auth event signs the user in. Without one, the
+      // email address still has to be confirmed.
+      if (response.session == null && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Check your email to confirm your account, then sign in.')),
+        );
       }
     } on AuthException catch (e) {
+      if (!mounted) return;
       setState(() => _errorMessage = e.message);
     } catch (e) {
+      if (!mounted) return;
       setState(() => _errorMessage = 'An unexpected error occurred.');
     } finally {
       if (mounted) setState(() => _isLoading = false);
@@ -58,6 +72,9 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final google = ref.watch(googleSignInProvider);
+    final isAnyLoading = _isLoading || google.isLaunching;
+    final errorMessage = _errorMessage ?? google.error;
 
     return Scaffold(
       extendBodyBehindAppBar: true,
@@ -132,7 +149,7 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
                     const SizedBox(height: 48),
 
                     // Form Area
-                    if (_errorMessage != null)
+                    if (errorMessage != null)
                       Container(
                         padding: const EdgeInsets.all(16),
                         margin: const EdgeInsets.only(bottom: 24),
@@ -147,7 +164,7 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
                             const SizedBox(width: 12),
                             Expanded(
                               child: Text(
-                                _errorMessage!,
+                                errorMessage,
                                 style: TextStyle(color: theme.colorScheme.onErrorContainer),
                               ),
                             ),
@@ -195,10 +212,15 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
 
                     // Primary Action
                     FilledButton(
-                      onPressed: _isLoading ? null : _signUp,
+                      onPressed: isAnyLoading ? null : _signUp,
                       child: _isLoading 
                           ? SizedBox(height: 24, width: 24, child: CircularProgressIndicator(strokeWidth: 2, color: theme.colorScheme.onPrimary))
                           : const Text('Create Account'),
+                    ),
+                    const SizedBox(height: 16),
+                    GoogleSignInButton(
+                      isLoading: google.isLaunching,
+                      onPressed: isAnyLoading ? null : _signUpWithGoogle,
                     ),
                     const SizedBox(height: 32),
 

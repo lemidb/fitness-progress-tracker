@@ -12,8 +12,9 @@ from __future__ import annotations
 
 import logging
 import time
+import traceback
 from contextlib import asynccontextmanager
-from datetime import datetime
+from datetime import datetime, timezone
 
 import structlog
 from fastapi import FastAPI, Request, status
@@ -26,7 +27,7 @@ from src.api.v1.routes.calendar import router as calendar_router
 from src.api.v1.routes.exercises import router as exercises_router
 from src.api.v1.routes.workout import router as workout_router
 from src.core.config import get_settings
-from src.data.database import close_db, init_db
+from src.data.database import DATABASE_ERRORS, close_db, describe_db_error, init_db
 
 settings = get_settings()
 
@@ -38,13 +39,13 @@ structlog.configure(
         structlog.stdlib.PositionalArgumentsFormatter(),
         structlog.processors.TimeStamper(fmt="iso"),
         structlog.processors.StackInfoRenderer(),
-        structlog.dev.ConsoleRenderer() if settings.app_debug else structlog.processors.JSONRenderer(),
+        structlog.dev.ConsoleRenderer() if settings.debug_enabled else structlog.processors.JSONRenderer(),
     ],
     wrapper_class=structlog.stdlib.BoundLogger,
     context_class=dict,
     logger_factory=structlog.stdlib.LoggerFactory(),
 )
-logging.basicConfig(level=logging.DEBUG if settings.app_debug else logging.INFO)
+logging.basicConfig(level=logging.DEBUG if settings.debug_enabled else logging.INFO)
 logging.getLogger("sqlalchemy.engine").setLevel(logging.WARNING)
 logging.getLogger("httpx").setLevel(logging.WARNING)
 logging.getLogger("httpcore").setLevel(logging.WARNING)
@@ -75,42 +76,74 @@ app = FastAPI(
         "for exercise catalogs, workouts, history, and progress."
     ),
     docs_url="/docs",
-    redoc_url="/redoc" if settings.app_debug else None,
+    redoc_url="/redoc" if settings.debug_enabled else None,
     lifespan=lifespan,
 )
 
-# ── CORS ──────────────────────────────────────────────────────────────────────
-
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"] if settings.app_debug else ["https://your-frontend.com"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+# ── Request timing and last-resort errors ─────────────────────────────────────
 
 
-# ── Request timing middleware ─────────────────────────────────────────────────
+def _error_location(exc: BaseException) -> list[str]:
+    """Where an exception was raised, without its message or any variable values."""
+    return [f"{frame.filename}:{frame.lineno} {frame.name}" for frame in traceback.extract_tb(exc.__traceback__)[-8:]]
+
 
 @app.middleware("http")
 async def add_process_time(request: Request, call_next):
     start = time.perf_counter()
-    response = await call_next(request)
+    try:
+        response = await call_next(request)
+    except Exception as exc:
+        # Handled here rather than in an exception handler: Starlette re-raises after
+        # those, and the server would then log the message, which can hold user data.
+        log.error(
+            "Unhandled exception",
+            method=request.method,
+            path=request.url.path,
+            error_type=type(exc).__name__,
+            location=_error_location(exc),
+        )
+        response = JSONResponse(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            content={"detail": "Internal server error."},
+        )
     duration_ms = (time.perf_counter() - start) * 1000
     response.headers["X-Process-Time-Ms"] = f"{duration_ms:.1f}"
     log.debug("request", method=request.method, path=request.url.path, ms=round(duration_ms, 1))
     return response
 
 
-# ── Global error handler ──────────────────────────────────────────────────────
+# ── CORS ──────────────────────────────────────────────────────────────────────
+# Added last so it wraps everything, including error responses. Auth uses bearer
+# tokens, not cookies, so credentialed CORS stays off.
 
-@app.exception_handler(Exception)
-async def global_exception_handler(request: Request, exc: Exception):
-    log.error("Unhandled exception", path=request.url.path, error=str(exc), exc_info=exc)
-    return JSONResponse(
-        status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-        content={"detail": "Internal server error. Check server logs."},
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.allowed_cors_origins,
+    allow_credentials=False,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+# ── Database errors ───────────────────────────────────────────────────────────
+
+async def database_error_handler(request: Request, exc: Exception) -> JSONResponse:
+    log.error(
+        "Database request failed",
+        method=request.method,
+        path=request.url.path,
+        error=describe_db_error(exc),
+        location=_error_location(exc),
     )
+    return JSONResponse(
+        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+        content={"detail": "The database is temporarily unavailable. Try again shortly."},
+    )
+
+
+for _error_type in DATABASE_ERRORS:
+    app.add_exception_handler(_error_type, database_error_handler)
 
 
 # ── Routers ───────────────────────────────────────────────────────────────────
@@ -140,5 +173,5 @@ async def health():
         "status": "healthy",
         "version": settings.app_version,
         "environment": settings.app_env,
-        "timestamp": datetime.utcnow().isoformat(),
+        "timestamp": datetime.now(timezone.utc).isoformat(),
     }

@@ -17,9 +17,9 @@ WORKDIR /app
 # ── Stage 2: deps ─────────────────────────────────────────────────────────────
 FROM base AS deps
 
-COPY requirements.txt .
+COPY requirements-render.txt .
 RUN pip install --upgrade pip && \
-    pip install -r requirements.txt
+    pip install -r requirements-render.txt
 
 # ── Stage 3: runtime ──────────────────────────────────────────────────────────
 FROM deps AS runtime

@@ -19,7 +19,7 @@ class DashboardScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(authStateControllerProvider);
     final theme = Theme.of(context);
-    final historyAsync = ref.watch(workoutHistoryProvider);
+    final historyAsync = ref.watch(recentWorkoutsProvider);
     final calendarAsync = ref.watch(calendarEventsProvider);
     final profileAsync = ref.watch(profileProvider);
     final recsAsync = ref.watch(goalRecommendationsProvider);
@@ -28,7 +28,7 @@ class DashboardScreen extends ConsumerWidget {
     // Profile first (fresh after an edit), then session metadata; never the email address.
     final displayName = [
       profileAsync.valueOrNull?.username,
-      user?.userMetadata?['username'] as String?,
+      metadataUsername(user),
     ].map((name) => name?.trim() ?? '').firstWhere((name) => name.isNotEmpty, orElse: () => 'Athlete');
 
     return Scaffold(
@@ -379,7 +379,7 @@ class DashboardScreen extends ConsumerWidget {
                     ),
                     error: (e, st) => _SectionError(
                       message: 'Couldn\'t load your weekly stats. ${_errorText(e)}',
-                      onRetry: () => ref.invalidate(workoutHistoryProvider),
+                      onRetry: () => ref.invalidate(recentWorkoutsProvider),
                     ),
                     data: (response) {
                       double totalVol = 0;
@@ -428,7 +428,7 @@ class DashboardScreen extends ConsumerWidget {
                     loading: () => const Center(child: CircularProgressIndicator()),
                     error: (e, st) => _SectionError(
                       message: 'Couldn\'t load recent activity. ${_errorText(e)}',
-                      onRetry: () => ref.invalidate(workoutHistoryProvider),
+                      onRetry: () => ref.invalidate(recentWorkoutsProvider),
                     ),
                     data: (response) {
                       if (response.records.isEmpty) {

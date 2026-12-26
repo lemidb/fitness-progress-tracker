@@ -11,6 +11,7 @@ from src.core.models.phase2_schemas import (
     WorkoutPlanDay,
     WorkoutPlanExercise,
 )
+from src.core.services.strength import estimate_one_rm
 from src.data.models.fitness import WorkoutSession
 
 
@@ -211,9 +212,7 @@ def _collect_history(workouts: list[WorkoutSession], profile: Any):
             )
             best_1rm = max(
                 (
-                    float(workout_set.weight_kg) * (1 + workout_set.reps / 30)
-                    if workout_set.reps > 0
-                    else float(workout_set.weight_kg)
+                    estimate_one_rm(float(workout_set.weight_kg), workout_set.reps)
                     for _, _, workout_set, _ in effective_sets
                 ),
                 default=0.0,
