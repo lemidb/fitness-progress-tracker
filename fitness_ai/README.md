@@ -1,6 +1,6 @@
-# Fitness AI API
+# JemawLift API
 
-FastAPI is the business API for Fitness AI. Supabase Auth provides registered-user identity, and Supabase PostgreSQL stores the exercise catalog, workout sessions, exercise entries, and individual sets. Mobile clients authenticate with Supabase, then send the Supabase access token to this API. The API derives user ownership from the validated token; clients must not send a `user_id` for workout operations.
+FastAPI is the business API for JemawLift. Supabase Auth provides registered-user identity, and Supabase PostgreSQL stores the exercise catalog, workout sessions, exercise entries, and individual sets. Mobile clients authenticate with Supabase, then send the Supabase access token to this API. The API derives user ownership from the validated token; clients must not send a `user_id` for workout operations.
 
 The MVP uses manual, Supabase-backed calendar events. Google Calendar synchronization is deferred and not exposed to the mobile app.
 

@@ -297,7 +297,7 @@ def test_csv_export_emits_one_contextual_row_per_set():
     rows = list(csv.DictReader(io.StringIO(response.body.decode())))
 
     assert response.media_type == "text/csv"
-    assert 'filename="fitness-ai-workouts.csv"' in response.headers["content-disposition"]
+    assert 'filename="jemawlift-workouts.csv"' in response.headers["content-disposition"]
     assert len(rows) == 2
     assert {row["exercise"] for row in rows} == {"Bench Press"}
     assert {row["session_notes"] for row in rows} == {"Ready to train"}

@@ -1,5 +1,5 @@
 name: fitness_ai_ui
-description: Fitness AI mobile client for iOS and Android. Supabase Auth plus FastAPI workout data.
+description: JemawLift mobile client for iOS and Android. Supabase Auth plus FastAPI workout data.
 publish_to: "none"
 version: 1.0.0+1
 
@@ -27,6 +27,7 @@ dependencies:
   path_provider: ^2.1.6
   share_plus: ^13.3.1
   video_player: ^2.14.1
+  url_launcher: ^6.3.3
   youtube_player_iframe: ^6.0.4
 dev_dependencies:
   flutter_test:

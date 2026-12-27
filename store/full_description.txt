@@ -1,0 +1,32 @@
+JemawLift is a gym workout tracker with a form check built in. Log your sets, watch your strength climb, and get AI feedback on your lifts from a short clip.
+
+FORM CHECK
+• Upload a clip of your set or paste a public YouTube link
+• See a form score, range of motion and clear observations
+• Tap a time in the feedback to jump to that moment in the video
+• Slow the video down to see each rep
+
+WORKOUT LOG
+• Log exercises, sets, reps and weight quickly
+• Search a ready-made exercise list
+• Kilograms or pounds
+• Note your mood, energy and sleep
+
+PROGRESS
+• Charts of your best weight per session
+• Personal records and estimated one-rep max
+• A suggested weight for your next session, based on your own log
+
+PLAN AND COACHING
+• Set your goal, schedule and equipment
+• Get suggestions that explain the reason behind them
+• Plan sessions in the calendar
+
+YOUR DATA
+• No ads
+• Export your history as CSV or JSON
+• Delete your account and its data in the app at any time
+
+Form Check videos are sent to Google Gemini for analysis. AI feedback is an estimate and can be wrong. JemawLift needs an account and an internet connection, and is for adults aged 18 and over.
+
+JemawLift is not a medical device and does not diagnose, treat, cure or prevent any medical condition. Talk to a healthcare professional before you start or change an exercise programme, and stop if you feel pain.

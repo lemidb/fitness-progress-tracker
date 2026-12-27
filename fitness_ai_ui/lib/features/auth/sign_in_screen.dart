@@ -217,7 +217,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                         Icon(Icons.fitness_center, size: 64, color: theme.colorScheme.primary),
                         const SizedBox(height: 16),
                         Text(
-                          'FITNESS AI',
+                          'JEMAWLIFT',
                           style: theme.textTheme.headlineMedium?.copyWith(
                             fontWeight: FontWeight.w900,
                             letterSpacing: 4.0,
@@ -360,7 +360,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
                             Text(
-                              'New to Fitness AI?',
+                              'New to JemawLift?',
                               style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
                             ),
                             TextButton(

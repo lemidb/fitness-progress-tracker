@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/errors/app_exception.dart';
 import '../../core/errors/error_log.dart';
 import '../../core/errors/error_messages.dart';
+import '../../core/errors/error_snack_bar.dart';
 import '../../core/errors/inline_error.dart';
 import '../../core/auth/auth_state.dart';
 import '../../core/providers.dart';
@@ -14,6 +16,18 @@ import 'application/profile_provider.dart';
 
 class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key});
+
+  Future<void> _openPrivacyPolicy(BuildContext context, WidgetRef ref) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final url = Uri.parse(ref.read(appConfigProvider).apiBaseUrl).resolve('/privacy');
+    var opened = false;
+    try {
+      opened = await launchUrl(url, mode: LaunchMode.externalApplication);
+    } catch (e, st) {
+      logError(e, st, context: 'Opening the privacy policy failed');
+    }
+    if (!opened) showErrorSnackBar(messenger, 'Couldn\'t open the privacy policy. Please try again.');
+  }
 
   Future<void> _showDeleteAccountDialog(BuildContext screenContext, WidgetRef ref) async {
     bool isConfirmed = false;
@@ -369,6 +383,25 @@ class ProfileScreen extends ConsumerWidget {
                         builder: (ctx) => const ExportWorkoutSheet(),
                       );
                     },
+                  ),
+                  const SizedBox(height: 24),
+
+                  // About Section
+                  Text('About', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 12),
+                  ListTile(
+                    leading: const Icon(Icons.privacy_tip_outlined),
+                    title: const Text('Privacy policy'),
+                    subtitle: const Text('What we collect and how to delete it'),
+                    trailing: const Icon(Icons.open_in_new),
+                    onTap: () => _openPrivacyPolicy(context, ref),
+                  ),
+                  const ListTile(
+                    leading: Icon(Icons.health_and_safety_outlined),
+                    title: Text('Not medical advice'),
+                    subtitle: Text(
+                      'JemawLift is not a medical device. Talk to a healthcare professional before changing how you train.',
+                    ),
                   ),
                   const SizedBox(height: 32),
                   const Divider(),

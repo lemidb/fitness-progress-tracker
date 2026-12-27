@@ -93,7 +93,7 @@ class _ExportWorkoutSheetState extends ConsumerState<ExportWorkoutSheet> {
       }
 
       final tempDir = await getTemporaryDirectory();
-      final file = File('${tempDir.path}/fitness-ai-workouts.$_format');
+      final file = File('${tempDir.path}/jemawlift-workouts.$_format');
       await file.writeAsString(data);
 
       if (mounted) {
@@ -101,7 +101,7 @@ class _ExportWorkoutSheetState extends ConsumerState<ExportWorkoutSheet> {
         await SharePlus.instance.share(
           ShareParams(
             files: [XFile(file.path)],
-            text: 'My Fitness AI workouts',
+            text: 'My JemawLift workouts',
             sharePositionOrigin: box != null ? box.localToGlobal(Offset.zero) & box.size : null,
           ),
         );

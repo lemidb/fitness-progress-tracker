@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
+import '../../../core/config/app_config.dart';
+import '../../../core/errors/error_log.dart';
+import '../../../core/errors/error_snack_bar.dart';
 import '../../../core/formatting/units.dart';
 import '../data/form_check.dart';
 
@@ -10,6 +14,32 @@ class FormResultView extends StatelessWidget {
 
   final FormCheckResult result;
   final ValueChanged<Duration> onSeek;
+
+  /// Opens an email with the feedback filled in. Google Play requires a way to report
+  /// AI-written content from inside the app.
+  Future<void> _report(BuildContext context) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final body = [
+      'What is wrong with this feedback?',
+      '',
+      '',
+      '---',
+      'Score: ${result.score.toStringAsFixed(1)}',
+      for (final observation in result.observations) '- ${observation.text}',
+    ].join('\n');
+    // Not queryParameters, which would turn spaces into plus signs.
+    final email = Uri.parse(
+      'mailto:$supportEmail?subject=${Uri.encodeComponent('JemawLift: report AI feedback')}'
+      '&body=${Uri.encodeComponent(body)}',
+    );
+    var opened = false;
+    try {
+      opened = await launchUrl(email);
+    } catch (e, st) {
+      logError(e, st, context: 'Opening an email report failed');
+    }
+    if (!opened) showErrorSnackBar(messenger, 'Couldn\'t open an email app. Write to $supportEmail instead.');
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -54,6 +84,14 @@ class FormResultView extends StatelessWidget {
         else
           for (final observation in result.observations)
             _Observation(observation, alignWithTimes: hasMoments, onSeek: onSeek),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            onPressed: () => _report(context),
+            icon: const Icon(Icons.flag_outlined, size: 18),
+            label: const Text('Report this feedback'),
+          ),
+        ),
       ],
     );
   }
