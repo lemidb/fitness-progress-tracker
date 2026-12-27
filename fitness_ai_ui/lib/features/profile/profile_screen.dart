@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../core/config/app_config.dart';
 import '../../core/errors/app_exception.dart';
 import '../../core/errors/error_log.dart';
 import '../../core/errors/error_messages.dart';
@@ -17,9 +18,9 @@ import 'application/profile_provider.dart';
 class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key});
 
-  Future<void> _openPrivacyPolicy(BuildContext context, WidgetRef ref) async {
+  Future<void> _openPrivacyPolicy(BuildContext context) async {
     final messenger = ScaffoldMessenger.of(context);
-    final url = Uri.parse(ref.read(appConfigProvider).apiBaseUrl).resolve('/privacy');
+    final url = Uri.parse(privacyPolicyUrl);
     var opened = false;
     try {
       opened = await launchUrl(url, mode: LaunchMode.externalApplication);
@@ -394,7 +395,7 @@ class ProfileScreen extends ConsumerWidget {
                     title: const Text('Privacy policy'),
                     subtitle: const Text('What we collect and how to delete it'),
                     trailing: const Icon(Icons.open_in_new),
-                    onTap: () => _openPrivacyPolicy(context, ref),
+                    onTap: () => _openPrivacyPolicy(context),
                   ),
                   const ListTile(
                     leading: Icon(Icons.health_and_safety_outlined),
