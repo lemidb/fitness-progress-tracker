@@ -197,6 +197,7 @@ void main() {
         expect(find.byType(ClipPlayer).hitTestable(), findsOneWidget);
         expect(tester.takeException(), isNull);
 
+        expect(find.text('Report this feedback'), findsOneWidget); // required by Google Play
         await tester.tap(find.text('Check another clip'));
         await tester.pump();
         expect(find.byType(ClipPlayer), findsNothing);

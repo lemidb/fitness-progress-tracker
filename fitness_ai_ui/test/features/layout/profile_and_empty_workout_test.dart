@@ -29,7 +29,7 @@ Future<void> _pump(WidgetTester tester, Widget screen, {
   Future<UserProfile> Function()? loadProfile,
 }) async {
   SharedPreferences.setMockInitialValues({});
-  tester.view.physicalSize = const Size(640, 2400); // 320 dp wide, tall enough to build every row
+  tester.view.physicalSize = const Size(640, 3200); // 320 dp wide, tall enough to build every row
   tester.view.devicePixelRatio = 2;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(ProviderScope(
@@ -80,6 +80,7 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(_watermarks(), findsNothing);
       expect(find.byIcon(Icons.edit_outlined), findsOneWidget);
+      expect(find.text('Privacy policy'), findsOneWidget); // Google Play requires the link
 
       // "Theme" is on one line, like the single-line title above it.
       expect(tester.getSize(find.text('Theme')).height, tester.getSize(find.text('Units')).height);

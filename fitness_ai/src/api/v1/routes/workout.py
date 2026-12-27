@@ -375,7 +375,7 @@ async def export_workouts(
         return Response(
             content=output.getvalue(),
             media_type="text/csv",
-            headers={"Content-Disposition": 'attachment; filename="fitness-ai-workouts.csv"'},
+            headers={"Content-Disposition": 'attachment; filename="jemawlift-workouts.csv"'},
         )
 
     return {

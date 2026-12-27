@@ -200,8 +200,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     if (step == 1) { // Body Metrics
       if (_ageController.text.trim().isNotEmpty) {
         final age = int.tryParse(_ageController.text.trim());
-        if (age == null || age < 13 || age > 120) {
-          setState(() => _validationError = 'Enter an age between 13 and 120.');
+        if (age == null || age < 18 || age > 120) {
+          setState(() => _validationError = 'JemawLift is for ages 18 and over.');
           return false;
         }
       }

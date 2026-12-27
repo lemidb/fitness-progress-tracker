@@ -215,7 +215,7 @@ class _AiLabsScreenState extends ConsumerState<AiLabsScreen> with SingleTickerPr
         if (_error case final message?) InlineError(message),
         if (clip == null) ...[
           Text(
-            'Get AI feedback on your form from a short clip.',
+            'Get AI feedback on your form from a short clip. It is sent to Google Gemini for analysis.',
             style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
           ),
           const SizedBox(height: 16),

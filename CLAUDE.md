@@ -1,5 +1,7 @@
 # fitness-ai monorepo
 
+The product is called **JemawLift** (permanent app ID `com.lemidb.jemawlift`). Folder, Dart package, Render service and OAuth callback names still say fitness-ai on purpose; don't rename them.
+
 One Git repo. `origin` = github.com/lemidb/fitness-progress-tracker (backend's original repo).
 `ui-archive` = old fitness-ai-ui repo, fetch-only (push disabled). Never push there.
 
@@ -27,6 +29,7 @@ Contract lock (`contracts/`): `fitness_ai/tests/test_contracts.py` snapshots `co
 
 ## Backend map (`fitness_ai/src/`)
 - `main.py`: app, CORS, routers mounted under `/api/v1`
+- `api/pages.py`: public `/privacy` and `/delete-account` pages (Google Play links to them; contact from `support_email`, same address as the app's `supportEmail`). Update them, and the Data safety form, when the data we collect or share changes
 - `api/middleware/auth.py`: Supabase bearer token → `/auth/v1/user`; `get_current_user` returns user UUID
 - `api/v1/routes/`
   - `auth.py`: `GET /auth/me`, `GET|PATCH /auth/profile` (training profile + username → Supabase metadata), `DELETE /auth/account` (service-role delete + legacy table cleanup)
@@ -52,6 +55,7 @@ Contract lock (`contracts/`): `fitness_ai/tests/test_contracts.py` snapshots `co
 - Insights: `features/ai_labs/{data/exercise_insights_dtos,application/exercise_insights_provider,presentation/exercise_insights_card}.dart`, shown on Progress and per entry in Log Workout; renders only what `history_status` allows
 - Form Check: `AiLabsRepository.analyzeForm` starts a check and polls until it is done or failed. `features/ai_labs/{data/form_check,presentation/{ai_labs_screen,clip_player,analyzing_card,form_animation,form_result_view}}.dart`; `ClipPlayer` plays files (`video_player`) and YouTube links (`youtube_player_iframe`). Feedback starting with `[m:ss]` (asked for in the `ai.py` prompt) becomes a tap-to-seek time. `FormAnimation.forExercise` matches names strictly; unknown variations get the generic scan
 - Workout data: call `refreshWorkoutData(ref)` (`features/workout/application/workout_refresh.dart`) after any save or delete. Dashboard uses `recentWorkoutsProvider`; `workoutHistoryProvider` carries the History filters
+- Google Play: listing text, images and form answers are in `store/` (`play-console-guide.md`); `tool/store_screenshots.ps1` redraws the screenshots from real screens with sample data
 - Android release: signing from git-ignored `android/key.properties` (debug key if absent); cleartext HTTP only in debug/profile, so release needs an https `API_BASE_URL`; `AppConfig.problem` stops a release with an http/local URL, and any build holding a Supabase server key, at `SetupErrorApp`
 - Theme quirk: filled/outlined buttons default to `Size.fromHeight(54)` (infinite width); give them an explicit `minimumSize` inside a `Row`
 - Errors: `core/errors/error_messages.dart` `userMessage(error, action:, unconfirmed:)` is the only source of error text; never show an exception or server text (a test scans for it). Log the original with `logError` (debug tools only, redacted); `core/errors/error_log.dart` is the only file that may log and `fitness_api.dart` the only one that may create an HTTP client (`test/core/log_hygiene_test.dart`). Show each failure once: inline, `InlineError` in bottom sheets, or `showErrorSnackBar`

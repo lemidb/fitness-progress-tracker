@@ -22,12 +22,16 @@ class Settings(BaseSettings):
     # ── App ──────────────────────────────────────────────────────────────────
     app_env: str = "development"
     app_debug: bool = False
-    app_title: str = "Fitness AI API"
+    app_title: str = "JemawLift API"
     app_version: str = "1.0.0"
 
     # Comma-separated browser origins allowed by CORS, e.g. "https://app.example.com".
     # The mobile app is not a browser and needs no entry here.
     cors_origins: str = ""
+
+    # Public contact shown on the privacy and account deletion pages. Keep in step with
+    # supportEmail in the app (lib/core/config/app_config.dart).
+    support_email: str = "lemimelkamu@gmail.com"
 
     # ── Google ───────────────────────────────────────────────────────────────
     google_credentials_file: str = "credentials/google_oauth.json"

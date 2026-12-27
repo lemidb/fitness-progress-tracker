@@ -2,6 +2,9 @@ import 'dart:convert';
 
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 
+/// Public contact address. Keep in step with support_email in the backend's config.py.
+const supportEmail = 'lemimelkamu@gmail.com';
+
 class AppConfig {
   const AppConfig({
     required this.supabaseUrl,

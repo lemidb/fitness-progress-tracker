@@ -1,5 +1,5 @@
 """
-Fitness AI — FastAPI application entry point.
+JemawLift — FastAPI application entry point.
 
 Run with:
     uvicorn src.main:app --reload --host 0.0.0.0 --port 8000
@@ -24,6 +24,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from src.api.pages import router as pages_router
 from src.api.v1.routes.auth import router as auth_router
 from src.api.v1.routes.ai import router as ai_router
 from src.api.v1.routes.calendar import router as calendar_router
@@ -72,14 +73,14 @@ log = structlog.get_logger()
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    log.info("Starting Fitness AI API", env=settings.app_env, version=settings.app_version)
+    log.info("Starting JemawLift API", env=settings.app_env, version=settings.app_version)
     await init_db()
     # Phase 2+: initialise ML models here
     # Phase 2+: warm up LSTM inference engine
     # Phase 3+: load MediaPipe pose detector
     yield
     await close_db()
-    log.info("Shutting down Fitness AI API")
+    log.info("Shutting down JemawLift API")
 
 
 # ── App ───────────────────────────────────────────────────────────────────────
@@ -207,6 +208,9 @@ app.include_router(calendar_router, prefix="/api/v1", responses=_error_docs)
 app.include_router(ai_router, prefix="/api/v1", responses=_error_docs)
 app.include_router(exercises_router, prefix="/api/v1", responses=_error_docs)
 app.include_router(workout_router, prefix="/api/v1", responses=_error_docs)
+
+
+app.include_router(pages_router)
 
 
 # ── Health & root ─────────────────────────────────────────────────────────────

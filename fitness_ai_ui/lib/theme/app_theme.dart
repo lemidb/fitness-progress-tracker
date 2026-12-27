@@ -1,7 +1,7 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
 
-/// Central Flutter theme configuration for Fitness AI.
+/// Central Flutter theme configuration for JemawLift.
 /// Defines cohesive athletic light and dark themes featuring deep obsidian/charcoal surfaces,
 /// crisp borders, high-energy gold/amber primary accent, clear typography hierarchy,
 /// and consistent component styling (cards, buttons, inputs, dialogs, bottom nav).

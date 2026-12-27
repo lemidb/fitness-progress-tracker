@@ -1,0 +1,6 @@
+# Copy to key.properties (git-ignored) and fill in. Never commit the real file or the .jks key.
+# Use forward slashes in the path.
+storeFile=C:/Users/YOUR_NAME/jemawlift-upload.jks
+storePassword=
+keyAlias=upload
+keyPassword=
