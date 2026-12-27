@@ -5,6 +5,9 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 /// Public contact address. Keep in step with support_email in the backend's config.py.
 const supportEmail = 'lemimelkamu@gmail.com';
 
+/// Hosted apart from the API so it stays up when the server sleeps. Play Console links to it too.
+const privacyPolicyUrl = 'https://jemawlift-privacy.pages.dev/';
+
 class AppConfig {
   const AppConfig({
     required this.supabaseUrl,

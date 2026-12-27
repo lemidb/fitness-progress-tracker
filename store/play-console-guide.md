@@ -30,7 +30,7 @@ Category: **Health & Fitness**. Contact email: `lemimelkamu@gmail.com`, the same
 
 | Form | Answer |
 |---|---|
-| Privacy policy | `https://fitness-progress-tracker-atyq.onrender.com/privacy` |
+| Privacy policy | `https://jemawlift-privacy.pages.dev/` |
 | App access | Some functionality is restricted. Give reviewers a test account you made for them (email and password) |
 | Ads | No ads |
 | Advertising ID | Not used |

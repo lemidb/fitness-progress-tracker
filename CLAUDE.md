@@ -29,7 +29,7 @@ Contract lock (`contracts/`): `fitness_ai/tests/test_contracts.py` snapshots `co
 
 ## Backend map (`fitness_ai/src/`)
 - `main.py`: app, CORS, routers mounted under `/api/v1`
-- `api/pages.py`: public `/privacy` and `/delete-account` pages (Google Play links to them; contact from `support_email`, same address as the app's `supportEmail`). Update them, and the Data safety form, when the data we collect or share changes
+- `api/pages.py`: public `/privacy` and `/delete-account` pages (Google Play links to them; contact from `support_email`, same address as the app's `supportEmail`). The policy people see is a copy at `https://jemawlift-privacy.pages.dev/` (Cloudflare Pages; the app's `privacyPolicyUrl`). Update them, the copy, and the Data safety form, when the data we collect or share changes
 - `api/middleware/auth.py`: Supabase bearer token → `/auth/v1/user`; `get_current_user` returns user UUID
 - `api/v1/routes/`
   - `auth.py`: `GET /auth/me`, `GET|PATCH /auth/profile` (training profile + username → Supabase metadata), `DELETE /auth/account` (service-role delete + legacy table cleanup)
